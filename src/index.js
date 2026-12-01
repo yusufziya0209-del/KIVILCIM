@@ -2,7 +2,7 @@
 // Sayfalar (public/ klasörü) Cloudflare tarafından doğrudan sunulur; bu dosya /api/... adreslerini
 // ve saatlik otomatik kontrolü yönetir. Veriler D1 veritabanında saklanır (bağlantı adı: DB).
 import {
-  LOCATIONS, MOVED_LOCATIONS, LEVELS, getForecast, getHistory, getScenario, scanHistory, istanbulHour, normalizePhone, sendSms, json,
+  LOCATIONS, MOVED_LOCATIONS, LEVELS, RULES, getForecast, getHistory, getScenario, scanHistory, istanbulHour, normalizePhone, sendSms, json,
 } from "./kivilcim.js";
 import { alertMessage } from "./mesajlar.js";
 
@@ -233,7 +233,21 @@ async function apiAdmin(req, env) {
           demo: await getDemo(env),
           smsReady: Boolean(env.ILETIMERKEZI_KEY && env.ILETIMERKEZI_HASH),
           sender: env.SMS_SENDER || "APITEST",
+          rules: RULES,
+          locations: LOCATIONS.map((l) => ({ id: l.id, name: l.name, district: l.district })),
         });
+      }
+      // "Önce sadece bana gönder": seçili köyün mesajını yalnızca verilen numaraya yollar (tek SMS)
+      case "sendTest": {
+        const phone = normalizePhone(body.testPhone);
+        if (!phone) throw new Error("Test için geçerli bir cep telefonu numarası yazın (05xx xxx xx xx).");
+        const data = await getData(body);
+        const rank = (l) => LEVELS[l.peak].rank;
+        const loc = data.locations.find((l) => l.id === body.village) || [...data.locations].sort((a, b) => rank(b) - rank(a))[0];
+        const text = alertMessage(loc);
+        if (!text) throw new Error(`${loc.name} için risk Yeşil; Yeşil günde SMS gönderilmez. Sarı/Kırmızı bir senaryo seçin.`);
+        const r = await sendSms(env, [phone], text);
+        return json({ ok: true, village: loc.name, level: loc.peak, ...r });
       }
       case "preview":
       case "send": {

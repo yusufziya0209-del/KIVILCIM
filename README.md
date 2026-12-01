@@ -40,11 +40,20 @@ GitHub'a yapılan her değişiklik Cloudflare'da otomatik olarak yayına alını
 | `src/index.js` | API adresleri (`/api/risk`, `/api/signup`, `/api/unsubscribe`, `/api/admin`) ve saatlik kontrol | – |
 | `wrangler.toml` | Cloudflare ayarları (KV deposu, her saat başı çalışma) | – |
 
-## Risk kuralları (proje önerisindeki gibi)
-- **Kırmızı:** nem < %20 ve rüzgâr > 30 km/s
-- **Sarı:** sıcaklık > 30 °C, nem < %30 ve rüzgâr > 30 km/s (OGM 30-30-30)
+## Risk kuralları (Aralık 2026 kalibrasyonu, "C + %10 pay")
+Rüzgâr olarak **saatlik rüzgâr hamlesi** kullanılır.
+- **Kırmızı:** nem < %22 ve hamle > 40 km/s
+- **Sarı:** sıcaklık > 29 °C, nem < %33 ve hamle > 36 km/s
 - **Yeşil:** diğer tüm durumlar
 
-Hava verisi: Open-Meteo (ücretsiz, anahtar gerekmez). Kayıtlar Cloudflare KV'de saklanır; yalnızca telefon,
+Önerideki ilk kurallar (nem < %20 ve ortalama rüzgâr > 30; OGM 30-30-30) 2026 sezonunda hiç uyarı vermedi,
+çünkü ortalama rüzgâr bölgede neredeyse hiç 30 km/s'yi geçmiyor. Yeni eşikler 2026 Haziran–Eylül verisiyle,
+bir gün önceki tahmin kullanılarak test edildi: Bayır ve Yeşilüzümlü yangın günlerinin (29 Temmuz) ikisinde de
+uyarı verdi, gerçekte riskli günlerin ~%66'sını yakaladı, sezonun ~%25'inde uyarı gitti.
+
+SMS'teki zaman ifadesi riskin saatine göre değişir: "bugün", "bu gece" (21:00–06:00) ya da "yarın".
+Gece riskinde eylem "Bugün yakmayın, yaktıysanız akşamdan önce tam söndürün" olur.
+
+Hava verisi: Open-Meteo (ücretsiz, anahtar gerekmez). Kayıtlar Cloudflare D1 veritabanında saklanır; yalnızca telefon,
 köy ve onay zamanı tutulur. Otomatik SMS yalnızca 07:00–20:00 arasında, aynı gün aynı köye bir kez gider
 (risk Sarı'dan Kırmızı'ya çıkarsa yeniden gider).

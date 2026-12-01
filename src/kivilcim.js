@@ -21,12 +21,25 @@ export const LOCATIONS = [
 export const MOVED_LOCATIONS = { kinik: "esen" };
 
 // ---------------------------------------------------------------------------
-// 2) RİSK KURALLARI (proje önerisindeki kurallar)
-//    Kırmızı: nem < %20 VE rüzgâr > 30 km/s
-//    Sarı:    sıcaklık > 30 °C VE nem < %30 VE rüzgâr > 30 km/s  (OGM 30-30-30)
+// 2) RİSK KURALLARI  (Aralık 2026 kalibrasyonu: "C + %10 güvenlik payı")
+//    Rüzgâr olarak saatlik RÜZGÂR HAMLESİ (gust) kullanılır: yangını yayan ani hamlelerdir.
+//    Kırmızı: nem < %22 VE hamle > 40 km/s
+//    Sarı:    sıcaklık > 29 °C VE nem < %33 VE hamle > 36 km/s
 //    Diğer her durum: Yeşil
+//    Nasıl seçildi: 2026 yangın sezonu (Haziran–Eylül, 8 nokta) bir gün önceki tahminle test edildi.
+//    Bayır (29 Tem) ve Yeşilüzümlü yangın günlerinin ikisinde de uyarı verdi; gerçekte riskli olan
+//    günlerin ~%66'sını yakaladı, sezonun ~%25'inde uyarı gitti. %10 pay, tahmin hatası yüzünden
+//    riskli günü kaçırmamak için eşiklerin biraz altında uyarmamızı sağlar.
+//    Önerideki ilk kural (nem<20, rüzgâr>30, 30-30-30) sadece karşılaştırma için ORIGINAL_RULES'ta duruyor.
 // ---------------------------------------------------------------------------
 export const RULES = {
+  windType: "gust",
+  red: { maxHumidity: 22, minWind: 40 },
+  yellow: { minTemp: 29, maxHumidity: 33, minWind: 36 },
+};
+
+export const ORIGINAL_RULES = {
+  windType: "mean",
   red: { maxHumidity: 20, minWind: 30 },
   yellow: { minTemp: 30, maxHumidity: 30, minWind: 30 },
 };
@@ -37,23 +50,26 @@ export const LEVELS = {
   red: { rank: 2, label: "Kırmızı", name: "Kritik" },
 };
 
+// wind: kuralda kullanılan rüzgâr (RULES.windType'a göre hamle)
 export function riskLevel(temp, humidity, wind) {
-  if (humidity < RULES.red.maxHumidity && wind > RULES.red.minWind) return "red";
-  if (temp > RULES.yellow.minTemp && humidity < RULES.yellow.maxHumidity && wind > RULES.yellow.minWind) return "yellow";
-  return "green";
+  return riskLevelWith(RULES, temp, humidity, wind);
 }
 
-// Deneme amaçlı: verilen eşiklerle risk seviyesi (eşik deneme alanı için)
 export function riskLevelWith(rules, temp, humidity, wind) {
+  if (temp == null || humidity == null || wind == null) return "green";
   if (humidity < rules.red.maxHumidity && wind > rules.red.minWind) return "red";
   if (temp > rules.yellow.minTemp && humidity < rules.yellow.maxHumidity && wind > rules.yellow.minWind) return "yellow";
   return "green";
 }
 
+// Bir saatlik veri için kuralın kullandığı rüzgâr değeri
+const ruleWind = (rules, h) => (rules.windType === "gust" ? (h.gust ?? h.wind) : h.wind);
+const hourLevel = (h) => riskLevel(h.temp, h.humidity, ruleWind(RULES, h));
+
 // ---------------------------------------------------------------------------
 // 3) HAVA VERİSİ (Open-Meteo, ücretsiz, anahtar gerekmez)
 // ---------------------------------------------------------------------------
-const VARS = "temperature_2m,relative_humidity_2m,wind_speed_10m";
+const VARS = "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_gusts_10m";
 const TZ = "Europe%2FIstanbul";
 
 function coords() {
@@ -79,8 +95,18 @@ export function istanbulHour(date = new Date()) {
   return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:00`;
 }
 
+// Riskin ne zaman olduğu (mesajda "bugün / bu gece / yarın" demek için).
+// today: "2026-07-29" (o anki tarih). Gece = 21:00–05:59.
+export function whenOf(time, today) {
+  const date = time.slice(0, 10), hour = Number(time.slice(11, 13));
+  const tomorrow = new Date(Date.parse(today + "T12:00:00Z") + 86400000).toISOString().slice(0, 10);
+  if (date === today) return hour >= 21 ? "tonight" : "today";
+  if (date === tomorrow && hour < 6) return "tonight";
+  return "tomorrow";
+}
+
 // Bir noktanın 24 saatlik verisinden özet çıkarır
-function summarize(loc, hours) {
+function summarize(loc, hours, today) {
   let peak = "green";
   for (const h of hours) if (LEVELS[h.level].rank > LEVELS[peak].rank) peak = h.level;
 
@@ -90,7 +116,11 @@ function summarize(loc, hours) {
     const start = hours.findIndex((h) => h.level === peak);
     let end = start;
     while (end + 1 < hours.length && hours[end + 1].level === peak) end++;
-    window = { from: hours[start].time.slice(11, 16), to: nextHour(hours[end].time) };
+    window = {
+      from: hours[start].time.slice(11, 16),
+      to: nextHour(hours[end].time),
+      when: whenOf(hours[start].time, today || hours[0].time.slice(0, 10)),
+    };
   }
 
   // Riskin tekrar Yeşil'e döndüğü ilk saat
@@ -116,7 +146,9 @@ function buildHours(hourly, start, count = 24) {
     const temp = round(hourly.temperature_2m[i]);
     const humidity = round(hourly.relative_humidity_2m[i]);
     const wind = round(hourly.wind_speed_10m[i]);
-    out.push({ time: hourly.time[i], temp, humidity, wind, level: riskLevel(temp, humidity, wind) });
+    const gust = hourly.wind_gusts_10m ? round(hourly.wind_gusts_10m[i]) : null;
+    const h = { time: hourly.time[i], temp, humidity, wind, gust };
+    out.push({ ...h, level: hourLevel(h) });
   }
   return out;
 }
@@ -136,7 +168,7 @@ export async function getForecast() {
       const hourly = data[i].hourly;
       let start = hourly.time.findIndex((t) => t >= now);
       if (start < 0) start = 0;
-      return summarize(loc, buildHours(hourly, start));
+      return summarize(loc, buildHours(hourly, start), now.slice(0, 10));
     }),
   };
 }
@@ -149,7 +181,7 @@ export async function getHistory(date) {
   return {
     source: `Open-Meteo arşivi (${date})`,
     locations: LOCATIONS.map((loc, i) => {
-      const s = summarize(loc, buildHours(data[i].hourly, 0));
+      const s = summarize(loc, buildHours(data[i].hourly, 0), date);
       // Geçmiş günde "şu an" yerine o günün en riskli saatini göster
       return { ...s, now: s.hours.find((h) => h.level === s.peak) || s.hours[12] || s.now };
     }),
@@ -157,9 +189,10 @@ export async function getHistory(date) {
 }
 
 // Geçmiş veri taraması: bir tarih aralığındaki her gün için her noktanın en yüksek riskini bulur
+// Not: "peak" = canlı kurallar, "peakGust" = önerideki ilk kurallar (alan adı geriye uyumluluk için kaldı)
 export async function scanHistory(start, end, custom = null) {
   const { lat, lon } = coords();
-  const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${start}&end_date=${end}&hourly=${VARS},wind_gusts_10m&wind_speed_unit=kmh&timezone=${TZ}`;
+  const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${start}&end_date=${end}&hourly=${VARS}&wind_speed_unit=kmh&timezone=${TZ}`;
   const data = asArray(await fetchJson(url));
   const days = {}; // "2021-07-29" -> { seydikemer: {...}, ... }
   const extremes = {}; // dönemin en uç değerleri (köy bazında)
@@ -171,9 +204,10 @@ export async function scanHistory(start, end, custom = null) {
       const g = h.wind_gusts_10m ? h.wind_gusts_10m[k] : null;
       if (t == null || rh == null || w == null) continue;
       const date = h.time[k].slice(0, 10);
-      const level = riskLevel(t, rh, w);
-      const levelGust = g == null ? "green" : riskLevel(t, rh, g); // aynı kural, ortalama rüzgâr yerine hamle ile
-      const cw = custom && custom.windType === "gust" ? g : w;
+      const hr = { temp: t, humidity: rh, wind: w, gust: g };
+      const level = hourLevel(hr); // canlı sistemin kullandığı kurallar
+      const levelGust = riskLevelWith(ORIGINAL_RULES, t, rh, w); // önerideki ilk kurallar (karşılaştırma için)
+      const cw = custom && custom.windType === "gust" ? (g ?? w) : w;
       const levelCustom = custom && cw != null ? riskLevelWith(custom.rules, t, rh, cw) : "green";
       const day = (days[date] ||= {});
       const cur = (day[loc.id] ||= { peak: "green", peakGust: "green", peakCustom: "green", hours: 0, maxTemp: -99, minHum: 999, maxWind: 0, maxGust: 0 });
@@ -211,26 +245,29 @@ export async function scanHistory(start, end, custom = null) {
     red: count("peak", "red"), yellow: count("peak", "yellow"), green: count("peak", "green"),
     gust: { red: count("peakGust", "red"), yellow: count("peakGust", "yellow"), green: count("peakGust", "green") },
     custom: custom ? { ...custom, red: count("peakCustom", "red"), yellow: count("peakCustom", "yellow"), green: count("peakCustom", "green") } : null,
+    rules: RULES, originalRules: ORIGINAL_RULES,
     extremes, days: list,
   };
 }
 
-// Senaryo (demo için): elle girilen değerler, 12:00–18:00 arası geçerli
+// Senaryo (demo için): elle girilen değerler, 12:00–18:00 arası geçerli.
+// "wind" = rüzgâr hamlesi (km/s); ortalama rüzgâr bunun yaklaşık %60'ı kabul edilir.
 export function getScenario({ temp, humidity, wind }) {
-  const t = Number(temp), h = Number(humidity), w = Number(wind);
+  const t = Number(temp), h = Number(humidity), g = Number(wind);
   const today = istanbulHour().slice(0, 10);
-  const calm = { temp: Math.min(t, 24), humidity: Math.max(h, 55), wind: Math.min(w, 12) };
+  const calm = { temp: Math.min(t, 24), humidity: Math.max(h, 55), wind: Math.min(g * 0.6, 8), gust: Math.min(g, 15) };
   const locations = LOCATIONS.map((loc) => {
     const hours = [];
     for (let i = 0; i < 24; i++) {
       const hh = (12 + i) % 24;
+      const date = 12 + i >= 24 ? new Date(Date.parse(today + "T12:00:00Z") + 86400000).toISOString().slice(0, 10) : today;
       const active = i < 6; // 12:00–17:59
-      const v = active ? { temp: t, humidity: h, wind: w } : calm;
-      hours.push({ time: `${today}T${String(hh).padStart(2, "0")}:00`, ...v, level: riskLevel(v.temp, v.humidity, v.wind) });
+      const v = active ? { temp: t, humidity: h, wind: round(g * 0.6), gust: g } : calm;
+      hours.push({ time: `${date}T${String(hh).padStart(2, "0")}:00`, ...v, level: hourLevel(v) });
     }
-    return summarize(loc, hours);
+    return summarize(loc, hours, today);
   });
-  return { source: `Senaryo (elle girilen değerler: ${t} °C, %${h} nem, ${w} km/s rüzgâr)`, locations };
+  return { source: `Senaryo (elle girilen değerler: ${t} °C, %${h} nem, ${g} km/s rüzgâr hamlesi)`, locations };
 }
 
 // ---------------------------------------------------------------------------

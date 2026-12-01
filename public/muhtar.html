@@ -68,7 +68,7 @@ button{background:var(--ink);color:var(--paper);border-color:var(--ink);font-wei
   <div class="vals">
     <div class="v"><p class="k">En riskli saatte sıcaklık</p><p class="n" id="t">–</p></div>
     <div class="v"><p class="k">Nem</p><p class="n" id="h">–</p></div>
-    <div class="v"><p class="k">Rüzgâr</p><p class="n" id="wd">–</p></div>
+    <div class="v"><p class="k">Rüzgâr hamlesi</p><p class="n" id="wd">–</p></div>
   </div>
   <div class="hours" id="hours"></div>
   <div class="anons">
@@ -88,10 +88,25 @@ const hr = (t) => String(Number(t.slice(0, 2)));
 
 function anons(loc) {
   const yer = loc.yerde || loc.name;
+  const when = (loc.window && loc.window.when) || "today";
+  const gun = { today: "bugün", tonight: "bu gece", tomorrow: "yarın" }[when];
   const zaman = loc.window ? ` saat ${hr(loc.window.from)} ile ${hr(loc.window.to)} arası` : "";
-  if (loc.peak === "red") return `Değerli köylülerimiz, bugün ${yer}${zaman} orman yangını riski KIRMIZI, yani çok yüksek seviyededir. Hava çok kuru ve rüzgâr güçlü; küçük bir kıvılcım bile dakikalar içinde tarlaya ve ormana yayılabilir. Lütfen bugün anız ve bahçe atığı yakmayınız, yakmayı riskin düştüğü bir güne bırakınız. Yangın görürseniz hemen 112'yi arayınız.`;
-  if (loc.peak === "yellow") return `Değerli köylülerimiz, bugün ${yer}${zaman} orman yangını riski SARI, yani yüksek seviyededir. Hava sıcak, kuru ve rüzgârlı; ateş kolayca kontrolden çıkabilir. Yakma yapacaksanız serin ve rüzgârsız bir sabahı bekleyiniz, yanınızda mutlaka su bulundurunuz. Yangın görürseniz hemen 112'yi arayınız.`;
-  return `Değerli köylülerimiz, bugün ${yer} özel bir orman yangını riski görünmemektedir. Yine de ateşi asla gözetimsiz bırakmayınız. Yangın görürseniz hemen 112'yi arayınız.`;
+  const son = " Yangın görürseniz hemen 112'yi arayınız.";
+  if (loc.peak === "red") {
+    const eylem = when === "tonight"
+      ? "Gece rüzgârı tam sönmemiş közleri yeniden alevlendirebilir. Lütfen bugün hiç yakma yapmayınız; yaktıysanız ateşi akşam olmadan tamamen söndürünüz."
+      : when === "tomorrow"
+        ? "Hava çok kuru ve rüzgârlı olacak; küçük bir kıvılcım bile dakikalar içinde tarlaya ve ormana yayılabilir. Lütfen yarın anız ve bahçe atığı yakmayınız."
+        : "Hava çok kuru ve rüzgâr güçlü; küçük bir kıvılcım bile dakikalar içinde tarlaya ve ormana yayılabilir. Lütfen bugün anız ve bahçe atığı yakmayınız, yakmayı riskin düştüğü bir güne bırakınız.";
+    return `Değerli köylülerimiz, ${yer} ${gun}${zaman} orman yangını riski KIRMIZI, yani çok yüksek seviyededir. ${eylem}${son}`;
+  }
+  if (loc.peak === "yellow") {
+    const eylem = when === "tonight"
+      ? "Gece rüzgârı tam sönmemiş közleri yeniden alevlendirebilir. Yakma yaptıysanız ateşi akşam olmadan tamamen söndürünüz."
+      : "Hava sıcak, kuru ve rüzgârlı; ateş kolayca kontrolden çıkabilir. Yakma yapacaksanız serin ve rüzgârsız bir sabahı bekleyiniz, yanınızda mutlaka su bulundurunuz.";
+    return `Değerli köylülerimiz, ${yer} ${gun}${zaman} orman yangını riski SARI, yani yüksek seviyededir. ${eylem}${son}`;
+  }
+  return `Değerli köylülerimiz, ${yer} önümüzdeki 24 saatte özel bir orman yangını riski görünmemektedir. Yine de ateşi asla gözetimsiz bırakmayınız.${son}`;
 }
 
 function render() {
@@ -104,11 +119,12 @@ function render() {
   $("demo").textContent = DATA.demo ? `DEMO: gerçek tahmin değil, ${DATA.source} gösteriliyor.` : "";
   $("level").className = "level " + loc.peak;
   $("levelName").textContent = NAMES[loc.peak];
-  $("window").textContent = loc.window ? `Saat ${loc.window.from} – ${loc.window.to} arası` : "Riskli saat görünmüyor";
+  const W = { today: "Bugün", tonight: "Bu gece", tomorrow: "Yarın" };
+  $("window").textContent = loc.window ? `${W[loc.window.when] || ""} saat ${loc.window.from} – ${loc.window.to} arası`.trim() : "Riskli saat görünmüyor";
   const peakHour = loc.hours.find((h) => h.level === loc.peak) || loc.now;
   $("t").textContent = `${peakHour.temp} °C`;
   $("h").textContent = `%${peakHour.humidity}`;
-  $("wd").textContent = `${peakHour.wind} km/s`;
+  $("wd").textContent = `${peakHour.gust ?? peakHour.wind} km/s`;
   const H = { green: "34%", yellow: "66%", red: "100%" };
   $("hours").innerHTML = loc.hours.map((h) => `<div><i style="height:${H[h.level]};background:${COLORS[h.level]}"></i><span>${h.time.slice(11, 13)}</span></div>`).join("");
   $("anons").textContent = anons(loc);

@@ -190,7 +190,7 @@ footer b{color:var(--ember)}
       <div class="stats">
         <div class="stat"><p class="k">Sıcaklık<span class="sa"> (şu an)</span></p><p class="v" id="t">–</p><p class="lbl" id="tl"></p></div>
         <div class="stat"><p class="k">Nem<span class="sa"> (şu an)</span></p><p class="v" id="h">–</p><p class="lbl" id="hl"></p></div>
-        <div class="stat"><p class="k">Rüzgâr<span class="sa"> (şu an)</span></p><p class="v" id="w">–</p><p class="lbl" id="wl"></p></div>
+        <div class="stat"><p class="k">Rüzgâr hamlesi<span class="sa"> (şu an)</span></p><p class="v" id="w">–</p><p class="lbl" id="wl"></p></div>
       </div>
       <a class="risk-cta" href="#kayit">Köyünüz için SMS uyarısı alın →</a>
     </div>
@@ -248,8 +248,8 @@ footer b{color:var(--ember)}
     <h2>Sıcağı hissederiz, kuru havayı hissedemeyiz</h2>
     <div class="cards">
       <div class="lv"><h3>Yeşil · Normal</h3><p>Özel bir tehlike yok. Yine de ateşi asla gözetimsiz bırakmayın.</p></div>
-      <div class="lv y"><h3>Sarı · Yüksek</h3><p>OGM’nin “30-30-30” kuralı: 30 °C üstü sıcaklık, %30 altı nem ve 30 km/s üstü rüzgâr.</p></div>
-      <div class="lv r"><h3>Kırmızı · Kritik</h3><p>Nem %20’nin altında ve rüzgâr 30 km/s’nin üstünde. Bu saatlerde kesinlikle yakma yapılmamalı.</p></div>
+      <div class="lv y"><h3>Sarı · Yüksek</h3><p>Sıcak (29 °C üstü), kuru (nem %33 altı) ve sert rüzgâr hamleleri (36 km/s üstü). OGM’nin “30-30-30” kuralından uyarlandı.</p></div>
+      <div class="lv r"><h3>Kırmızı · Kritik</h3><p>Nem %22’nin altında ve rüzgâr hamleleri 40 km/s’nin üstünde. Bu saatlerde kesinlikle yakma yapılmamalı.</p></div>
     </div>
   </section>
 
@@ -303,7 +303,7 @@ footer b{color:var(--ember)}
 <footer>
   <div class="wrap">
     <span>Kıvılcım · AGÜ GLB300 Societal Impact öğrenci projesi · Resmî bir uyarı sistemi değildir; OGM ve valilik yasakları her zaman geçerlidir.</span>
-    <span>Hava verisi: <a href="https://open-meteo.com/">Open-Meteo</a> · Yangın görürseniz hemen <b>112</b>’yi arayın</span>
+    <span>Hava verisi: <a href="https://open-meteo.com/">Open-Meteo</a> · Yangın görürseniz hemen <b>112</b>’yi arayın · Yangın sırasında Muğla Valiliği ve OGM’nin resmî açıklamalarını takip edin</span>
   </div>
 </footer>
 
@@ -314,7 +314,15 @@ const ANSWERS = { green: "Evet, ama dikkatli olun.", yellow: "Riskli. Mümkünse
 const LEVEL_LINE = { green: "Yeşil · Normal risk", yellow: "Sarı · Yüksek risk", red: "Kırmızı · Kritik risk" };
 function tempLabel(t) { return t == null ? "" : t >= 30 ? "çok sıcak" : t >= 25 ? "sıcak" : t >= 15 ? "ılık" : "serin"; }
 function humLabel(h) { return h == null ? "" : h < 20 ? "çok kuru" : h < 30 ? "kuru" : h < 60 ? "normal" : "nemli"; }
-function windLabel(w) { return w == null ? "" : w > 30 ? "çok rüzgârlı" : w > 20 ? "rüzgârlı" : w > 10 ? "hafif rüzgâr" : "sakin"; }
+// Risk geceye düşüyorsa eylem farklı: gece kimse ateşin başında olmaz, közler rüzgârla yeniden alevlenir
+const NIGHT_ACTIONS = {
+  yellow: "Bu gece rüzgâr tam sönmemiş közleri yeniden alevlendirebilir. <b>Bugün yakma yaptıysanız ateşi akşam olmadan tamamen söndürün.</b>",
+  red: "Bu gece hava çok kuru ve rüzgâr sert: gündüz yakılıp tam sönmeyen bir köz bile geceleyin ormana yayılabilir. <b>Bugün hiç yakma yapmayın; yaktıysanız ateşi akşam olmadan tamamen söndürün.</b>",
+};
+// Rüzgâr hamlesi (ani esinti) etiketleri; risk kuralı da hamleye bakar
+function windLabel(w) { return w == null ? "" : w > 40 ? "çok sert" : w > 30 ? "sert" : w > 15 ? "rüzgârlı" : "sakin"; }
+const WHEN = { today: "Bugün", tonight: "Bu gece", tomorrow: "Yarın" };
+const gustOf = (h) => (h.gust ?? h.wind);
 const ACTIONS = {
   green: "Önümüzdeki 24 saatte özel bir yangın riski görünmüyor. Yine de ateşi asla gözetimsiz bırakmayın.",
   yellow: "Hava sıcak, kuru ve rüzgârlı; ateş kolayca kontrolden çıkabilir. <b>Yakma yapacaksanız serin ve rüzgârsız bir sabahı bekleyin, yanınızda mutlaka su bulundurun.</b>",
@@ -419,19 +427,19 @@ function render() {
   card.className = "risk " + loc.peak;
   $("answer").textContent = ANSWERS[loc.peak];
   $("levelTitle").textContent = LEVEL_LINE[loc.peak];
-  $("window").textContent = loc.window ? `${loc.window.from} – ${loc.window.to} arası` : "";
-  $("action").innerHTML = ACTIONS[loc.peak];
+  $("window").textContent = loc.window ? `${WHEN[loc.window.when] || ""} ${loc.window.from} – ${loc.window.to} arası`.trim() : "";
+  $("action").innerHTML = (loc.window && loc.window.when === "tonight" && NIGHT_ACTIONS[loc.peak]) || ACTIONS[loc.peak];
   $("t").textContent = fmt(loc.now.temp, " °C");
   $("h").textContent = loc.now.humidity == null ? "–" : `%${String(loc.now.humidity).replace(".", ",")}`;
-  $("w").textContent = fmt(loc.now.wind, " km/s");
+  $("w").textContent = fmt(gustOf(loc.now), " km/s");
   $("tl").textContent = tempLabel(loc.now.temp);
   $("hl").textContent = humLabel(loc.now.humidity);
-  $("wl").textContent = windLabel(loc.now.wind);
+  $("wl").textContent = windLabel(gustOf(loc.now));
 
   // 24 saat çubukları
   const heights = { green: "34%", yellow: "66%", red: "100%" };
   $("bars").innerHTML = loc.hours.map((h) =>
-    `<div class="bar" title="${h.time.slice(11, 16)} · ${NAMES[h.level]} · ${h.temp} °C, %${h.humidity} nem, ${h.wind} km/s">` +
+    `<div class="bar" title="${h.time.slice(11, 16)} · ${NAMES[h.level]} · ${h.temp} °C, %${h.humidity} nem, hamle ${gustOf(h)} km/s">` +
     `<i style="height:${heights[h.level]};background:${COLORS[h.level]}"></i><span${Number(h.time.slice(11, 13)) % 3 ? ' class="minor"' : ""}>${h.time.slice(11, 13)}</span></div>`
   ).join("");
   $("barsTitle").textContent = DATA.demo && DATA.source.includes("arşiv") ? "O günün 24 saati" : "Önümüzdeki 24 saat";
