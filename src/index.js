@@ -32,9 +32,20 @@ function maskPhone(p) {
   return `0${d.slice(0, 3)} *** ** ${d.slice(-2)}`;
 }
 
+// Demo ayarı D1'de tutulur: KV'nin aksine değişiklik anında her yerde görünür.
 async function getDemo(env) {
-  const demo = await env.KV.get("settings:demo", { type: "json" });
-  return demo && Date.parse(demo.until) > Date.now() ? demo : null;
+  const row = await env.DB.prepare("SELECT value, expires_at FROM settings WHERE key = 'demo'").first();
+  if (!row || row.expires_at < Date.now()) return null;
+  return JSON.parse(row.value);
+}
+
+async function setDemo(env, demo) {
+  await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value, expires_at) VALUES ('demo', ?1, ?2)")
+    .bind(JSON.stringify(demo), Date.parse(demo.until)).run();
+}
+
+async function clearDemo(env) {
+  await env.DB.prepare("DELETE FROM settings WHERE key = 'demo'").run();
 }
 
 // ---------------------------------------------------------------------------
@@ -78,7 +89,8 @@ async function apiRisk(env) {
     return json({ demo: true, generatedAt: new Date().toISOString(), ...data }, 200, { "Cache-Control": "no-store" });
   }
   const data = await getForecast();
-  return json({ demo: false, generatedAt: new Date().toISOString(), ...data }, 200, { "Cache-Control": "public, max-age=300" });
+  // Önbellek yok: demo modu açılıp kapanınca site hemen değişsin
+  return json({ demo: false, generatedAt: new Date().toISOString(), ...data }, 200, { "Cache-Control": "no-store" });
 }
 
 // ---------------------------------------------------------------------------
@@ -200,7 +212,7 @@ async function apiAdmin(req, env) {
         await getData(body); // verinin alınabildiğinden emin ol
         const until = new Date(Date.now() + DEMO_MINUTES * 60000).toISOString();
         const demo = { mode: body.mode, date: body.date, temp: body.temp, humidity: body.humidity, wind: body.wind, until };
-        await env.KV.put("settings:demo", JSON.stringify(demo), { expirationTtl: DEMO_MINUTES * 60 });
+        await setDemo(env, demo);
         return json({ ok: true, demo });
       }
       case "scan": {
@@ -224,7 +236,7 @@ async function apiAdmin(req, env) {
         return json(await scanHistory(body.start, body.end, custom));
       }
       case "demoOff": {
-        await env.KV.delete("settings:demo");
+        await clearDemo(env);
         return json({ ok: true });
       }
       default:

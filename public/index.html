@@ -329,7 +329,7 @@ const fmt = (n, unit) => (n == null ? "–" : `${String(n).replace(".", ",")}${u
 
 async function load() {
   try {
-    const res = await fetch("/api/risk");
+    const res = await fetch("/api/risk", { cache: "no-store" });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Veri alınamadı");
     DATA = data;

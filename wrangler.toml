@@ -12,6 +12,11 @@ binding = "ASSETS"
 binding = "KV"
 id = "c37ddc919cad4b3d89f242656498591e"
 
+[[d1_databases]]
+binding = "DB"
+database_name = "kivilcim-uyari-db"
+database_id = "0f16853b-fb3d-496b-b04a-3af256cf7f81"
+
 [triggers]
 crons = ["0 * * * *"]
 

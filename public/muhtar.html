@@ -114,7 +114,7 @@ function render() {
   $("anons").textContent = anons(loc);
 }
 
-fetch("/api/risk").then((r) => r.json()).then((d) => {
+fetch("/api/risk", { cache: "no-store" }).then((r) => r.json()).then((d) => {
   if (d.error) throw new Error(d.error);
   DATA = d;
   for (const l of d.locations) $("village").add(new Option(l.name, l.id));
