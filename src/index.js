@@ -1,6 +1,6 @@
 // Kıvılcım – Cloudflare Worker
 // Sayfalar (public/ klasörü) Cloudflare tarafından doğrudan sunulur; bu dosya /api/... adreslerini
-// ve saatlik otomatik kontrolü yönetir. Veriler KV'de saklanır (bağlantı adı: KV).
+// ve saatlik otomatik kontrolü yönetir. Veriler D1 veritabanında saklanır (bağlantı adı: DB).
 import {
   LOCATIONS, LEVELS, getForecast, getHistory, getScenario, scanHistory, istanbulHour, normalizePhone, sendSms, json,
 } from "./kivilcim.js";
@@ -12,18 +12,44 @@ const SEND_FROM_HOUR = 7; // otomatik SMS sadece 07:00–20:00 arası
 const SEND_UNTIL_HOUR = 20;
 
 // ---------------------------------------------------------------------------
-// Kayıtlar (KV)
+// Kayıtlar (D1 veritabanı – değişiklikler anında görünür)
 // ---------------------------------------------------------------------------
 async function loadSubscribers(env) {
-  const out = [];
-  let cursor;
-  do {
-    const page = await env.KV.list({ prefix: "sub:", cursor });
-    const values = await Promise.all(page.keys.map((k) => env.KV.get(k.name, { type: "json" })));
-    out.push(...values.filter(Boolean));
-    cursor = page.list_complete ? undefined : page.cursor;
-  } while (cursor);
-  return out;
+  await migrateFromKV(env);
+  const { results } = await env.DB.prepare(
+    "SELECT phone, village, consent_at AS consentAt, consent_version AS consentVersion FROM subscribers"
+  ).all();
+  return results;
+}
+
+// Eski KV deposundaki kayıtları bir kereye mahsus D1'e aktarır
+async function migrateFromKV(env) {
+  if (!env.KV) return;
+  const done = await env.DB.prepare("SELECT 1 FROM settings WHERE key = 'kv_migrated'").first();
+  if (done) return;
+  const listAll = async (prefix) => {
+    const out = [];
+    let cursor;
+    do {
+      const page = await env.KV.list({ prefix, cursor });
+      for (const k of page.keys) {
+        const v = await env.KV.get(k.name, { type: "json" });
+        if (v) out.push(v);
+      }
+      cursor = page.list_complete ? undefined : page.cursor;
+    } while (cursor);
+    return out;
+  };
+  const stmts = [];
+  for (const s of await listAll("sub:")) {
+    stmts.push(env.DB.prepare("INSERT OR IGNORE INTO subscribers (phone, village, consent_at, consent_version) VALUES (?1, ?2, ?3, ?4)")
+      .bind(s.phone, s.village, s.consentAt, s.consentVersion || "v1"));
+  }
+  for (const r of await listAll("req:")) {
+    stmts.push(env.DB.prepare("INSERT INTO village_requests (name, district, at) VALUES (?1, ?2, ?3)").bind(r.name, r.district || "", r.at));
+  }
+  stmts.push(env.DB.prepare("INSERT OR REPLACE INTO settings (key, value, expires_at) VALUES ('kv_migrated', '1', 32503680000000)"));
+  await env.DB.batch(stmts);
 }
 
 // "905321234567" → "0532 *** ** 67" (panelde numaranın tamamı gösterilmez)
@@ -110,9 +136,9 @@ async function apiSignup(req, env) {
   if (!village) return json({ error: "Lütfen köyünüzü / mahallenizi seçin." }, 400);
   if (body.consent !== true) return json({ error: "Kayıt için onay kutusunu işaretlemeniz gerekiyor." }, 400);
 
-  await env.KV.put(`sub:${phone}`, JSON.stringify({
-    phone, village: village.id, consentAt: new Date().toISOString(), consentVersion: CONSENT_VERSION,
-  }));
+  await env.DB.prepare(
+    "INSERT OR REPLACE INTO subscribers (phone, village, consent_at, consent_version) VALUES (?1, ?2, ?3, ?4)"
+  ).bind(phone, village.id, new Date().toISOString(), CONSENT_VERSION).run();
   return json({ ok: true, message: `Kaydınız alındı. ${village.name} için riskli günlerde SMS ile haber vereceğiz.` });
 }
 
@@ -123,7 +149,9 @@ async function apiUnsubscribe(req, env) {
   } catch {}
   const phone = normalizePhone(body.phone);
   if (!phone) return json({ error: "Lütfen geçerli bir cep telefonu numarası girin." }, 400);
-  await env.KV.delete(`sub:${phone}`);
+  await migrateFromKV(env); // eski depoda kalmış olmasın
+  await env.DB.prepare("DELETE FROM subscribers WHERE phone = ?1").bind(phone).run();
+  if (env.KV) await env.KV.delete(`sub:${phone}`);
   return json({ ok: true, message: "Numaranız listeden çıkarıldı ve bilgileriniz silindi." });
 }
 
@@ -142,14 +170,15 @@ async function apiVillageRequest(req, env) {
   const district = clean(body.district);
   if (name.length < 2 || name.length > 60) return json({ error: "Lütfen köyünüzün ya da mahallenizin adını yazın." }, 400);
   if (district.length > 60) return json({ error: "İlçe adı çok uzun." }, 400);
-  await env.KV.put(`req:${Date.now()}`, JSON.stringify({ name, district, at: new Date().toISOString() }));
+  await env.DB.prepare("INSERT INTO village_requests (name, district, at) VALUES (?1, ?2, ?3)")
+    .bind(name, district, new Date().toISOString()).run();
   return json({ ok: true, message: `Teşekkürler! "${name}" için isteğinizi aldık. Eklediğimizde listeden seçip kayıt olabilirsiniz.` });
 }
 
 async function loadVillageRequests(env) {
-  const page = await env.KV.list({ prefix: "req:" });
-  const keys = page.keys.slice(-50).reverse(); // en yeni 50 istek
-  return (await Promise.all(keys.map((k) => env.KV.get(k.name, { type: "json" })))).filter(Boolean);
+  await migrateFromKV(env);
+  const { results } = await env.DB.prepare("SELECT name, district, at FROM village_requests ORDER BY at DESC LIMIT 50").all();
+  return results; // en yeni 50 istek
 }
 
 // ---------------------------------------------------------------------------
@@ -260,15 +289,19 @@ async function hourlyCheck(env) {
   const out = await sendAlerts(env, data, {
     send: true,
     shouldSend: async (loc) => {
-      const prev = await env.KV.get(`sent:${today}:${loc.id}`);
+      const row = await env.DB.prepare("SELECT level FROM sent_log WHERE day_village = ?1").bind(`${today}:${loc.id}`).first();
+      const prev = row && row.level;
       return !prev || LEVELS[loc.peak].rank > LEVELS[prev].rank;
     },
   });
   for (const r of out.results) {
     if (!r.skipped && !r.error && !r.dryRun && !r.preview && r.recipients > 0) {
-      await env.KV.put(`sent:${today}:${r.id}`, r.level, { expirationTtl: 3 * 86400 });
+      await env.DB.prepare("INSERT OR REPLACE INTO sent_log (day_village, level, expires_at) VALUES (?1, ?2, ?3)")
+        .bind(`${today}:${r.id}`, r.level, Date.now() + 3 * 86400000).run();
     }
   }
+  // 3 günden eski gönderim kayıtlarını temizle
+  await env.DB.prepare("DELETE FROM sent_log WHERE expires_at < ?1").bind(Date.now()).run();
   return out;
 }
 
