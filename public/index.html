@@ -320,9 +320,14 @@ const ACTIONS = {
   yellow: "Hava sıcak, kuru ve rüzgârlı; ateş kolayca kontrolden çıkabilir. <b>Yakma yapacaksanız serin ve rüzgârsız bir sabahı bekleyin, yanınızda mutlaka su bulundurun.</b>",
   red: "Hava çok kuru ve rüzgâr güçlü: bu havada tek bir kıvılcım dakikalar içinde tarlaya ve ormana yayılabilir. <b>Anız ve bahçe atığı yakmayı riskin düştüğü bir güne bırakın.</b>",
 };
-const PINS = { fethiye: [70, 150], seydikemer: [250, 115], kinik: [285, 200], esen: [170, 250] };
+// Birbirine yakın noktaların etiketleri çakışmasın diye her birinin yazı yönü
+const LABEL_DIR = { fethiye: "left", oludeniz: "bottom", gocek: "right", yesiluzumlu: "top", bayir: "right", yaylaceylan: "top", seydikemer: "right", esen: "right" };
+const shortName = (l) => l.name.replace(" merkez", "");
+// Yedek (çevrimdışı) harita: koordinatları 440x300'lük çizime yerleştirir
+const pinXY = (l) => [Math.round(40 + ((l.lon - 28.9) / 0.75) * 300), Math.round(30 + ((36.82 - l.lat) / 0.46) * 240)];
 let DATA = null;
 let selected = localStorage.getItem("kivilcim-village") || "seydikemer";
+if (selected === "kinik") selected = "esen"; // Kınık, Eşen Ovası ile birleşti
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n, unit) => (n == null ? "–" : `${String(n).replace(".", ",")}${unit}`);
@@ -345,9 +350,14 @@ async function load() {
 function fillSelects() {
   const sel = $("villageSelect"), form = $("village");
   if (sel.options.length) return;
-  for (const l of DATA.locations) {
-    sel.add(new Option(l.name, l.id));
-    form.add(new Option(l.name, l.id));
+  // İlçeye göre gruplu liste (Seydikemer / Fethiye)
+  for (const target of [sel, form]) {
+    const groups = {};
+    for (const l of DATA.locations) {
+      const g = l.district || "";
+      if (!groups[g]) { groups[g] = document.createElement("optgroup"); groups[g].label = g; target.appendChild(groups[g]); }
+      groups[g].appendChild(new Option(l.name, l.id));
+    }
   }
   if (!DATA.locations.some((l) => l.id === selected)) selected = DATA.locations[0].id;
   sel.value = selected;
@@ -378,8 +388,10 @@ function initRealMap() {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(LMAP);
     for (const l of DATA.locations) {
-      MARKERS[l.id] = L.circleMarker([l.lat, l.lon], { radius: 13, weight: 3, fillOpacity: 0.95 })
-        .bindTooltip("", { permanent: true, direction: "right", offset: [14, 0], className: "pin" })
+      const dir = LABEL_DIR[l.id] || "right";
+      const off = { right: [12, 0], left: [-12, 0], top: [0, -12], bottom: [0, 12] }[dir];
+      MARKERS[l.id] = L.circleMarker([l.lat, l.lon], { radius: 10, weight: 3, fillOpacity: 0.95 })
+        .bindTooltip("", { permanent: true, direction: dir, offset: off, className: "pin" })
         .on("click", () => selectVillage(l.id))
         .addTo(LMAP);
     }
@@ -436,15 +448,17 @@ function render() {
       if (!m) continue;
       const label = { green: "Yeşil", yellow: "Sarı", red: "Kırmızı" }[l.peak];
       m.setStyle({ fillColor: COLORS[l.peak], color: l.id === selected ? "#1F2A24" : "#FFFDF8", weight: l.id === selected ? 4 : 2 });
-      m.setTooltipContent(`${l.name.replace(" merkez", "")} · ${label}`);
+      m.setTooltipContent(l.id === selected ? `${shortName(l)} · ${label}` : shortName(l));
       if (l.id === selected) m.bringToFront();
     }
   }
   $("pins").innerHTML = DATA.locations.map((l) => {
-    const [x, y] = PINS[l.id] || [220, 150];
-    const ring = l.id === selected ? `<circle cx="${x}" cy="${y}" r="19" fill="none" stroke="#1F2A24" stroke-width="3"/>` : "";
+    const [x, y] = pinXY(l);
+    const ring = l.id === selected ? `<circle cx="${x}" cy="${y}" r="15" fill="none" stroke="#1F2A24" stroke-width="3"/>` : "";
     const label = { green: "Yeşil", yellow: "Sarı", red: "Kırmızı" }[l.peak];
-    return `<g data-id="${l.id}">${ring}<circle cx="${x}" cy="${y}" r="13" fill="${COLORS[l.peak]}"/><text x="${x + (l.id === selected ? 25 : 20)}" y="${y + 5}">${l.name.replace(" merkez", "")} · ${label}</text></g>`;
+    const dir = LABEL_DIR[l.id] || "right", txt = l.id === selected ? `${shortName(l)} · ${label}` : shortName(l);
+    const [tx, ty, anchor] = { right: [x + 16, y + 5, "start"], left: [x - 16, y + 5, "end"], top: [x, y - 16, "middle"], bottom: [x, y + 26, "middle"] }[dir];
+    return `<g data-id="${l.id}">${ring}<circle cx="${x}" cy="${y}" r="10" fill="${COLORS[l.peak]}"/><text x="${tx}" y="${ty}" text-anchor="${anchor}">${txt}</text></g>`;
   }).join("");
 }
 

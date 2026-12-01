@@ -2,7 +2,7 @@
 // Sayfalar (public/ klasörü) Cloudflare tarafından doğrudan sunulur; bu dosya /api/... adreslerini
 // ve saatlik otomatik kontrolü yönetir. Veriler D1 veritabanında saklanır (bağlantı adı: DB).
 import {
-  LOCATIONS, LEVELS, getForecast, getHistory, getScenario, scanHistory, istanbulHour, normalizePhone, sendSms, json,
+  LOCATIONS, MOVED_LOCATIONS, LEVELS, getForecast, getHistory, getScenario, scanHistory, istanbulHour, normalizePhone, sendSms, json,
 } from "./kivilcim.js";
 import { alertMessage } from "./mesajlar.js";
 
@@ -16,10 +16,19 @@ const SEND_UNTIL_HOUR = 20;
 // ---------------------------------------------------------------------------
 async function loadSubscribers(env) {
   await migrateFromKV(env);
+  await moveRemovedVillages(env);
   const { results } = await env.DB.prepare(
     "SELECT phone, village, consent_at AS consentAt, consent_version AS consentVersion FROM subscribers"
   ).all();
   return results;
+}
+
+// Listeden çıkarılan bir noktaya kayıtlı olanları yeni noktaya taşır (ör. Kınık → Eşen Ovası).
+// Kimse uyarı listesinden düşmesin diye her okumada çalışır; taşınacak kimse yoksa hiçbir şey değişmez.
+async function moveRemovedVillages(env) {
+  const stmts = Object.entries(MOVED_LOCATIONS).map(([from, to]) =>
+    env.DB.prepare("UPDATE subscribers SET village = ?1 WHERE village = ?2").bind(to, from));
+  if (stmts.length) await env.DB.batch(stmts);
 }
 
 // Eski KV deposundaki kayıtları bir kereye mahsus D1'e aktarır

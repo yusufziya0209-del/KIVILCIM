@@ -81,13 +81,13 @@ button{background:var(--ink);color:var(--paper);border-color:var(--ink);font-wei
 <script>
 const NAMES = { green: "YEŞİL · Normal", yellow: "SARI · Yüksek", red: "KIRMIZI · Kritik" };
 const COLORS = { green: "#4E9F6A", yellow: "#E8B931", red: "#B83A26" };
-const YERDE = { seydikemer: "Seydikemer'de", esen: "Eşen'de", kinik: "Kınık'ta", fethiye: "Fethiye'de" };
 let DATA, selected = new URLSearchParams(location.search).get("koy") || localStorage.getItem("kivilcim-village") || "seydikemer";
+if (selected === "kinik") selected = "esen"; // Kınık, Eşen Ovası ile birleşti
 const $ = (id) => document.getElementById(id);
 const hr = (t) => String(Number(t.slice(0, 2)));
 
 function anons(loc) {
-  const yer = YERDE[loc.id] || loc.name;
+  const yer = loc.yerde || loc.name;
   const zaman = loc.window ? ` saat ${hr(loc.window.from)} ile ${hr(loc.window.to)} arası` : "";
   if (loc.peak === "red") return `Değerli köylülerimiz, bugün ${yer}${zaman} orman yangını riski KIRMIZI, yani çok yüksek seviyededir. Hava çok kuru ve rüzgâr güçlü; küçük bir kıvılcım bile dakikalar içinde tarlaya ve ormana yayılabilir. Lütfen bugün anız ve bahçe atığı yakmayınız, yakmayı riskin düştüğü bir güne bırakınız. Yangın görürseniz hemen 112'yi arayınız.`;
   if (loc.peak === "yellow") return `Değerli köylülerimiz, bugün ${yer}${zaman} orman yangını riski SARI, yani yüksek seviyededir. Hava sıcak, kuru ve rüzgârlı; ateş kolayca kontrolden çıkabilir. Yakma yapacaksanız serin ve rüzgârsız bir sabahı bekleyiniz, yanınızda mutlaka su bulundurunuz. Yangın görürseniz hemen 112'yi arayınız.`;

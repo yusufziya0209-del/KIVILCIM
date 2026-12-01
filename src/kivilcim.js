@@ -2,15 +2,23 @@
 // Eşik değerlerini veya köyleri değiştirmek için sadece bu dosyanın en üstünü düzenlemek yeter.
 
 // ---------------------------------------------------------------------------
-// 1) KÖYLER / NOKTALAR (koordinatlar yaklaşık; Selen/Emirhan kontrol edebilir)
+// 1) KÖYLER / NOKTALAR (Seydikemer ve Fethiye'den 8 nokta)
 // ---------------------------------------------------------------------------
 export const LOCATIONS = [
-  // "yerde": mesajlarda kullanılan "-de/-da" hâli (ör. "Kınık'ta")
-  { id: "seydikemer", name: "Seydikemer merkez", yerde: "Seydikemer'de", lat: 36.65, lon: 29.35 },
-  { id: "esen", name: "Eşen", yerde: "Eşen'de", lat: 36.43, lon: 29.27 },
-  { id: "kinik", name: "Kınık", yerde: "Kınık'ta", lat: 36.36, lon: 29.32 },
-  { id: "fethiye", name: "Fethiye", yerde: "Fethiye'de", lat: 36.62, lon: 29.12 },
+  // "yerde": mesajlarda kullanılan "-de/-da" hâli (ör. "Bayır'da"); "district": listede gruplamak için.
+  // Koordinatlar OpenStreetMap/GeoNames kayıtlarından; rakımlar yaklaşık.
+  { id: "seydikemer", district: "Seydikemer", name: "Seydikemer merkez", yerde: "Seydikemer'de", lat: 36.65, lon: 29.35 },
+  { id: "bayir", district: "Seydikemer", name: "Bayır", yerde: "Bayır'da", lat: 36.731, lon: 29.462 },          // ~970 m, ormanla çevrili; 29 Tem 2026 yangını burada başladı
+  { id: "yaylaceylan", district: "Seydikemer", name: "Yayla Ceylan", yerde: "Yayla Ceylan'da", lat: 36.786, lon: 29.602 }, // ~1180 m, yüksek yayla
+  { id: "esen", district: "Seydikemer", name: "Eşen Ovası", yerde: "Eşen Ovası'nda", lat: 36.40, lon: 29.30 },  // Eşen + Kınık birleşik, tarım ovası
+  { id: "fethiye", district: "Fethiye", name: "Fethiye merkez", yerde: "Fethiye'de", lat: 36.62, lon: 29.12 },
+  { id: "gocek", district: "Fethiye", name: "Göcek", yerde: "Göcek'te", lat: 36.753, lon: 28.946 },            // kıyı; 2019 ve 2026 yangınları
+  { id: "yesiluzumlu", district: "Fethiye", name: "Yeşilüzümlü", yerde: "Yeşilüzümlü'de", lat: 36.734, lon: 29.233 }, // ~500 m; Kaş'taki Üzümlü DEĞİL
+  { id: "oludeniz", district: "Fethiye", name: "Ölüdeniz", yerde: "Ölüdeniz'de", lat: 36.571, lon: 29.143 },   // turizm bölgesi, Babadağ etekleri
 ];
+
+// Kaldırılan noktalar: eski aboneleri hangi yeni noktaya taşıyacağımız
+export const MOVED_LOCATIONS = { kinik: "esen" };
 
 // ---------------------------------------------------------------------------
 // 2) RİSK KURALLARI (proje önerisindeki kurallar)

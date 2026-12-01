@@ -128,7 +128,7 @@ async function scan() {
         custom: { windType: v("cWind"), redHum: v("cRedHum"), redWind: v("cRedWind"), yTemp: v("cYTemp"), yHum: v("cYHum"), yWind: v("cYWind") } }) });
     const d = await res.json();
     if (!res.ok) throw new Error(d.error);
-    const NM = { seydikemer: "Seydikemer", esen: "Eşen", kinik: "Kınık", fethiye: "Fethiye" };
+    const NM = { seydikemer: "Seydikemer", bayir: "Bayır", yaylaceylan: "Yayla Ceylan", esen: "Eşen Ovası", fethiye: "Fethiye", gocek: "Göcek", yesiluzumlu: "Yeşilüzümlü", oludeniz: "Ölüdeniz" };
     let html = `<p><b>${d.totalDays} gün tarandı (kurallar, saatlik ortalama rüzgârla):</b> <span class="lv-red">${d.red} Kırmızı</span> · <span class="lv-yellow">${d.yellow} Sarı</span> · <span class="lv-green">${d.green} Yeşil</span></p>`;
     html += `<p><b>Aynı kurallar, rüzgâr hamlesiyle (gust):</b> <span class="lv-red">${d.gust.red} Kırmızı</span> · <span class="lv-yellow">${d.gust.yellow} Sarı</span> · <span class="lv-green">${d.gust.green} Yeşil</span></p>`;
     if (d.custom) {
