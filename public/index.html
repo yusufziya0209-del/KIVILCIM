@@ -61,6 +61,16 @@ select,input{font:inherit}
 .bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%;min-width:0}
 .bar i{display:block;width:100%;border-radius:6px}
 .bar span{font-size:11px;color:var(--soft)}
+.bar{cursor:pointer;border-radius:8px;padding:0 1px;outline-offset:2px}
+.bar:hover i{filter:brightness(1.08)}
+.bar.sel{background:rgba(31,42,36,.08)}
+.bar.sel i{box-shadow:0 0 0 3px var(--ink)}
+.bar.sel span{color:var(--ink);font-weight:700;visibility:visible!important}
+.hour-info{margin-top:14px;background:var(--card);border-radius:14px;padding:12px 16px;font-size:16px;border-left:6px solid #C9BFAE}
+.hour-info.green{border-left-color:var(--green)}.hour-info.yellow{border-left-color:var(--yellow)}.hour-info.red{border-left-color:var(--red)}
+.hour-info .hint{color:var(--soft)}
+.hour-info .nums{display:block;font-size:13px;color:var(--soft);margin-top:2px}
+.gust-note{font-size:14px;opacity:.85;margin-top:-6px}
 section.how{margin-top:56px}
 .how h2{font-size:32px;margin-top:2px}
 .cards{display:flex;flex-wrap:wrap;gap:20px;margin-top:22px}
@@ -192,6 +202,7 @@ footer b{color:var(--ember)}
         <div class="stat"><p class="k">Nem<span class="sa"> (şu an)</span></p><p class="v" id="h">–</p><p class="lbl" id="hl"></p></div>
         <div class="stat"><p class="k">Rüzgâr hamlesi<span class="sa"> (şu an)</span></p><p class="v" id="w">–</p><p class="lbl" id="wl"></p></div>
       </div>
+      <p class="gust-note"><b>Rüzgâr hamlesi:</b> rüzgârın ani, sert esintileri. Közü alıp tarlaya, ormana taşıyan bunlardır.</p>
       <a class="risk-cta" href="#kayit">Köyünüz için SMS uyarısı alın →</a>
     </div>
 
@@ -223,7 +234,8 @@ footer b{color:var(--ember)}
         <span><i class="sw" style="background:var(--red)"></i>Kırmızı · Kritik</span>
       </div>
     </div>
-    <div class="bars" id="bars"></div>
+    <div class="bars" id="bars" role="group" aria-label="Saatlik risk; bir saate dokunun"></div>
+    <div class="hour-info" id="hourInfo" aria-live="polite"></div>
     <p class="small" id="safe" style="margin-top:14px"></p>
   </section>
 
@@ -322,6 +334,12 @@ const NIGHT_ACTIONS = {
 // Rüzgâr hamlesi (ani esinti) etiketleri; risk kuralı da hamleye bakar
 function windLabel(w) { return w == null ? "" : w > 40 ? "çok sert" : w > 30 ? "sert" : w > 15 ? "rüzgârlı" : "sakin"; }
 const WHEN = { today: "Bugün", tonight: "Bu gece", tomorrow: "Yarın" };
+const LV_SHORT = { green: "Yeşil", yellow: "Sarı", red: "Kırmızı" };
+const HOUR_TEXT = {
+  green: "Risk düşük. Yine de ateşi asla gözetimsiz bırakmayın.",
+  yellow: "Sıcak, kuru ve rüzgârlı. Mümkünse bu saatte yakmayın.",
+  red: "Hava çok kuru, rüzgâr sert. Bu saatte kesinlikle yakmayın.",
+};
 const gustOf = (h) => (h.gust ?? h.wind);
 const ACTIONS = {
   green: "Önümüzdeki 24 saatte özel bir yangın riski görünmüyor. Yine de ateşi asla gözetimsiz bırakmayın.",
@@ -438,10 +456,25 @@ function render() {
 
   // 24 saat çubukları
   const heights = { green: "34%", yellow: "66%", red: "100%" };
-  $("bars").innerHTML = loc.hours.map((h) =>
-    `<div class="bar" title="${h.time.slice(11, 16)} · ${NAMES[h.level]} · ${h.temp} °C, %${h.humidity} nem, hamle ${gustOf(h)} km/s">` +
+  $("bars").innerHTML = loc.hours.map((h, i) =>
+    `<div class="bar" data-i="${i}" role="button" tabindex="0" aria-label="Saat ${h.time.slice(11, 16)}, ${LV_SHORT[h.level]}">` +
     `<i style="height:${heights[h.level]};background:${COLORS[h.level]}"></i><span${Number(h.time.slice(11, 13)) % 3 ? ' class="minor"' : ""}>${h.time.slice(11, 13)}</span></div>`
   ).join("");
+  // Bir saate dokununca o saatin KARARI görünür (rakamlar küçük ve ikinci planda)
+  const pick = (i) => {
+    const h = loc.hours[i];
+    document.querySelectorAll("#bars .bar").forEach((b) => b.classList.toggle("sel", Number(b.dataset.i) === i));
+    const box = $("hourInfo");
+    box.className = "hour-info " + h.level;
+    box.innerHTML = `<b>${h.time.slice(11, 16)} · ${LV_SHORT[h.level]}</b> · ${HOUR_TEXT[h.level]}` +
+      `<span class="nums">${h.temp} °C · nem %${h.humidity} · rüzgâr hamlesi ${gustOf(h)} km/s</span>`;
+  };
+  document.querySelectorAll("#bars .bar").forEach((b) => {
+    b.onclick = () => pick(Number(b.dataset.i));
+    b.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(Number(b.dataset.i)); } };
+  });
+  $("hourInfo").className = "hour-info";
+  $("hourInfo").innerHTML = `<span class="hint">Bir saate dokunun, o saatte yakmanın uygun olup olmadığını görün.</span>`;
   $("barsTitle").textContent = DATA.demo && DATA.source.includes("arşiv") ? "O günün 24 saati" : "Önümüzdeki 24 saat";
   $("safe").innerHTML = loc.peak === "green"
     ? "Önümüzdeki saatlerde risk normal görünüyor."
