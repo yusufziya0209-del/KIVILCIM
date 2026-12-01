@@ -10,7 +10,7 @@ export const LOCATIONS = [
   { id: "seydikemer", district: "Seydikemer", name: "Seydikemer merkez", yerde: "Seydikemer'de", lat: 36.65, lon: 29.35 },
   { id: "bayir", district: "Seydikemer", name: "Bayır", yerde: "Bayır'da", lat: 36.731, lon: 29.462 },          // ~970 m, ormanla çevrili; 29 Tem 2026 yangını burada başladı
   { id: "yaylaceylan", district: "Seydikemer", name: "Yayla Ceylan", yerde: "Yayla Ceylan'da", lat: 36.786, lon: 29.602 }, // ~1180 m, yüksek yayla
-  { id: "esen", district: "Seydikemer", name: "Eşen Ovası", yerde: "Eşen Ovası'nda", lat: 36.40, lon: 29.30 },  // Eşen + Kınık birleşik, tarım ovası
+  { id: "esen", district: "Seydikemer", name: "Eşen Ovası", yerde: "Eşen Ovası'nda", lat: 36.455, lon: 29.282 }, // Eşen köyü (~120 m); Kınık da bu noktadan temsil edilir
   { id: "fethiye", district: "Fethiye", name: "Fethiye merkez", yerde: "Fethiye'de", lat: 36.62, lon: 29.12 },
   { id: "gocek", district: "Fethiye", name: "Göcek", yerde: "Göcek'te", lat: 36.753, lon: 28.946 },            // kıyı; 2019 ve 2026 yangınları
   { id: "yesiluzumlu", district: "Fethiye", name: "Yeşilüzümlü", yerde: "Yeşilüzümlü'de", lat: 36.734, lon: 29.233 }, // ~500 m; Kaş'taki Üzümlü DEĞİL
