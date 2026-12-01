@@ -426,7 +426,7 @@ function renderChips() {
   $("pvSender").textContent = STATUS && STATUS.sender && STATUS.sender !== "APITEST" ? STATUS.sender : "KIVILCIM";
   if (r && r.text) {
     b.className = "bubble"; b.textContent = r.text;
-    $("bubbleMeta").textContent = `${r.length}/160 karakter${r.length > 160 ? " · 1 SMS'e sığmıyor!" : ""}`;
+    $("bubbleMeta").textContent = `${r.length}/150 karakter${r.length > 150 ? " · 1 SMS'e sığmıyor!" : ""}`;
   } else {
     b.className = "bubble empty";
     b.textContent = r ? `${r.village}: risk Yeşil, mesaj gönderilmez.` : "Mesaj önizlemesi burada görünecek";
