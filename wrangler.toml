@@ -17,6 +17,10 @@ binding = "DB"
 database_name = "kivilcim-uyari-db"
 database_id = "0f16853b-fb3d-496b-b04a-3af256cf7f81"
 
+[vars]
+# SMS yolu: "gateway" = Android telefon, "iletimerkezi" = İleti Merkezi
+SMS_PROVIDER = "gateway"
+
 [triggers]
 crons = ["0 * * * *"]
 

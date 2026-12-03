@@ -287,7 +287,23 @@ export function normalizePhone(input) {
 //    ILETIMERKEZI_KEY, ILETIMERKEZI_HASH, SMS_SENDER (onaylı başlık; yoksa APITEST)
 //    Tanımlı değilse "deneme modu": SMS gitmez, sadece ne gideceği gösterilir.
 // ---------------------------------------------------------------------------
+// SMS'i hangi yoldan gönderiyoruz? wrangler.toml'daki SMS_PROVIDER:
+//   "gateway"     → Android telefon (SMS Gateway for Android, bulut modu). Başlık onayı gerekmez;
+//                   SMS, telefona takılı hattın numarasıyla gider. Küçük gruplar (demo, pilot) için.
+//   "iletimerkezi" → İleti Merkezi (BTK onaylı başlık gerekir; onaysız başlıkta APITEST sabit metin yollar).
+export function smsProvider(env) {
+  return env.SMS_PROVIDER === "gateway" ? "gateway" : "iletimerkezi";
+}
+
+export function smsStatus(env) {
+  if (smsProvider(env) === "gateway") {
+    return { provider: "gateway", ready: Boolean(env.SMSGATE_USER && env.SMSGATE_PASS), sender: "Android telefon" };
+  }
+  return { provider: "iletimerkezi", ready: Boolean(env.ILETIMERKEZI_KEY && env.ILETIMERKEZI_HASH), sender: env.SMS_SENDER || "APITEST" };
+}
+
 export async function sendSms(env, numbers, text) {
+  if (smsProvider(env) === "gateway") return sendViaGateway(env, numbers, text);
   const key = env.ILETIMERKEZI_KEY;
   const hash = env.ILETIMERKEZI_HASH;
   const sender = env.SMS_SENDER || "APITEST";
@@ -311,6 +327,34 @@ export async function sendSms(env, numbers, text) {
     throw new Error(`SMS gönderilemedi: ${status.code || res.status} ${status.message || ""}`.trim());
   }
   return { dryRun: false, sender, count: numbers.length, orderId: data.response.order?.id, text };
+}
+
+// Android telefon üzerinden gönderim (https://docs.sms-gate.app). Kimlik bilgileri Cloudflare'de
+// gizli değişken: SMSGATE_USER, SMSGATE_PASS (uygulamanın "Cloud Server" bölümündeki bilgiler).
+async function sendViaGateway(env, numbers, text) {
+  const sender = "Android telefon";
+  const user = env.SMSGATE_USER, pass = env.SMSGATE_PASS;
+  if (!numbers.length) return { dryRun: !user, sender, count: 0, text, note: "Kayıtlı numara yok." };
+  if (!user || !pass) return { dryRun: true, sender, count: numbers.length, text };
+
+  const auth = "Basic " + btoa(`${user}:${pass}`);
+  const ids = [];
+  // Operatörü yormamak için 20'şer numaralık parçalar hâlinde
+  for (let i = 0; i < numbers.length; i += 20) {
+    const chunk = numbers.slice(i, i + 20).map((n) => "+" + String(n).replace(/^\+/, ""));
+    const res = await fetch("https://api.sms-gate.app/3rdparty/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: auth },
+      body: JSON.stringify({ textMessage: { text }, phoneNumbers: chunk }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const why = res.status === 401 ? "kullanıcı adı ya da şifre hatalı" : data.message || data.error || "";
+      throw new Error(`SMS gönderilemedi (Android telefon): ${res.status} ${why}`.trim());
+    }
+    if (data.id) ids.push(data.id);
+  }
+  return { dryRun: false, sender, count: numbers.length, orderId: ids.join(","), text };
 }
 
 export function json(data, status = 200, headers = {}) {

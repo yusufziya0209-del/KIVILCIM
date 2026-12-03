@@ -341,7 +341,11 @@ function renderStatus() {
   $("tSubs").textContent = s.subscribers;
   const vill = Object.keys(s.byVillage).length;
   $("tSubsS").textContent = s.subscribers ? `${vill} köyde` : "Henüz kayıt yok";
-  if (!s.smsReady) { $("tSms").innerHTML = `<span class="dot grey"></span>Deneme`; $("tSmsS").textContent = "SMS bilgileri tanımlı değil"; }
+  if (s.smsProvider === "gateway") {
+    $("tSms").innerHTML = s.smsReady ? `<span class="dot green"></span>Hazır` : `<span class="dot grey"></span>Deneme`;
+    $("tSmsS").textContent = s.smsReady ? "Android telefon üzerinden" : "Android telefon bilgileri tanımlı değil";
+  }
+  else if (!s.smsReady) { $("tSms").innerHTML = `<span class="dot grey"></span>Deneme`; $("tSmsS").textContent = "SMS bilgileri tanımlı değil"; }
   else if (s.sender === "APITEST") { $("tSms").innerHTML = `<span class="dot yellow"></span>Hazır`; $("tSmsS").textContent = "Başlık onaylanınca SMS_SENDER ekleyin"; }
   else { $("tSms").innerHTML = `<span class="dot green"></span>Hazır`; $("tSmsS").textContent = `Başlık: ${s.sender}`; }
   renderMode();
@@ -423,7 +427,7 @@ function renderChips() {
   document.querySelectorAll(".chip").forEach((c) => c.onclick = () => { SELECTED = c.dataset.id; renderChips(); });
   const r = PREVIEW.results.find((x) => x.id === SELECTED);
   const b = $("bubble");
-  $("pvSender").textContent = STATUS && STATUS.sender && STATUS.sender !== "APITEST" ? STATUS.sender : "KIVILCIM";
+  $("pvSender").textContent = STATUS && STATUS.smsProvider === "gateway" ? "Ekip telefonu" : STATUS && STATUS.sender && STATUS.sender !== "APITEST" ? STATUS.sender : "KIVILCIM";
   if (r && r.text) {
     b.className = "bubble"; b.textContent = r.text;
     $("bubbleMeta").textContent = `${r.length}/150 karakter${r.length > 150 ? " · 1 SMS'e sığmıyor!" : ""}`;

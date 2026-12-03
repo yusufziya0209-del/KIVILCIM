@@ -2,7 +2,7 @@
 // Sayfalar (public/ klasörü) Cloudflare tarafından doğrudan sunulur; bu dosya /api/... adreslerini
 // ve saatlik otomatik kontrolü yönetir. Veriler D1 veritabanında saklanır (bağlantı adı: DB).
 import {
-  LOCATIONS, MOVED_LOCATIONS, LEVELS, RULES, getForecast, getHistory, getScenario, scanHistory, istanbulHour, normalizePhone, sendSms, json,
+  LOCATIONS, MOVED_LOCATIONS, LEVELS, RULES, smsStatus, getForecast, getHistory, getScenario, scanHistory, istanbulHour, normalizePhone, sendSms, json,
 } from "./kivilcim.js";
 import { alertMessage } from "./mesajlar.js";
 
@@ -231,8 +231,9 @@ async function apiAdmin(req, env) {
           list,
           villageRequests: await loadVillageRequests(env),
           demo: await getDemo(env),
-          smsReady: Boolean(env.ILETIMERKEZI_KEY && env.ILETIMERKEZI_HASH),
-          sender: env.SMS_SENDER || "APITEST",
+          smsReady: smsStatus(env).ready,
+          smsProvider: smsStatus(env).provider,
+          sender: smsStatus(env).sender,
           rules: RULES,
           locations: LOCATIONS.map((l) => ({ id: l.id, name: l.name, district: l.district })),
         });
