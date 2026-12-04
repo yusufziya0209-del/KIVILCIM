@@ -253,6 +253,16 @@ th{background:var(--card);font-size:13px;text-transform:uppercase;letter-spacing
 
     <!-- ABONELER -->
     <section class="panel" id="p-subs">
+      <div class="box" style="margin:0 0 18px;background:var(--white);border:1px solid var(--line)">
+        <h3>📇 Rehber kartı</h3>
+        <p class="muted">Kayıt olan kişiye "Kıvılcım'ı rehbere ekle" butonu çıkar; SMS'ler numara yerine "Kıvılcım Yangın Uyarısı" adıyla görünür. Buraya SMS'i gönderen (gateway) telefonun numarasını yazın. Boş bırakırsanız buton gizlenir.</p>
+        <div class="row" style="margin-top:10px">
+          <div class="grow"><label for="senderPhone">Gateway telefonunun numarası</label><input type="tel" id="senderPhone" placeholder="05xx xxx xx xx"></div>
+          <button class="btn small dark" type="button" id="senderSaveBtn">Kaydet</button>
+          <a class="btn small" href="/kivilcim.vcf" target="_blank" id="vcfLink">Kartı dene ↗</a>
+        </div>
+        <p class="result" id="senderRes"></p>
+      </div>
       <div class="vgrid" id="byVillage"></div>
       <div id="subsTable"></div>
       <p class="muted" style="margin-top:10px">Gizlilik için numaraların ortası gösterilmez.</p>
@@ -345,6 +355,7 @@ async function refresh() {
   NAMES = Object.fromEntries((STATUS.locations || []).map((l) => [l.id, l.name]));
   renderStatus();
   renderTeam();
+  renderSender();
   renderSubs();
   renderRules();
   loadSiteRisk();
@@ -494,6 +505,18 @@ $("sendBtn").onclick = async () => {
 
 // ---------- Sadece ekibe gönder ----------
 const showPhone = (n) => "0" + String(n).slice(2).replace(/(\d{3})(\d{3})(\d{2})(\d{2})/, "$1 $2 $3 $4");
+function renderSender() {
+  if (document.activeElement !== $("senderPhone")) $("senderPhone").value = STATUS.senderPhone ? showPhone(STATUS.senderPhone) : "";
+  $("vcfLink").hidden = !STATUS.senderPhone;
+}
+$("senderSaveBtn").onclick = async () => {
+  const out = $("senderRes");
+  try {
+    const r = await api("senderSave", { phone: $("senderPhone").value });
+    STATUS.senderPhone = r.senderPhone; renderSender();
+    out.innerHTML = r.senderPhone ? `<span class="ok">✓ Kaydedildi. Kayıt olanlara rehber butonu gösterilecek.</span>` : `<span class="muted">Numara silindi, rehber butonu gizlendi.</span>`;
+  } catch (e) { out.innerHTML = `<span class="lv-red">${esc(e.message)}</span>`; }
+};
 function renderTeam() {
   const t = STATUS.team || [];
   if (document.activeElement !== $("teamNums")) $("teamNums").value = t.map(showPhone).join("\n");

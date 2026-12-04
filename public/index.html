@@ -90,6 +90,9 @@ section.how{margin-top:56px}
 .btn:disabled{opacity:.6;cursor:wait}
 .msg{font-weight:700;min-height:1.4em}
 .msg.ok{color:#9FE0B4}.msg.err{color:#FFB4A0}
+.contact-card{display:flex;flex-direction:column;gap:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:16px 18px}
+.contact-card p{margin:0;font-size:16px;line-height:1.5}
+.contact-card .btn{text-decoration:none;font-size:17px;padding:12px 24px}
 .hp{position:absolute;left:-9999px}
 .addv{background:rgba(251,247,240,.08);border-radius:14px;padding:12px 16px}
 .addv summary{cursor:pointer;font-weight:700;color:var(--ember)}
@@ -293,6 +296,10 @@ footer b{color:var(--ember)}
       </label>
       <button class="btn" type="submit" id="submitBtn">Uyarılara kaydol</button>
       <p class="msg" id="formMsg" role="status"></p>
+      <div class="contact-card" id="contactBox" hidden>
+        <p><b>Son bir adım:</b> Uyarılarımız bir cep telefonu numarasından gelir. Numaramızı rehberinize eklerseniz mesajlar <b>"Kıvılcım Yangın Uyarısı"</b> adıyla görünür, yabancı bir numara sanmazsınız.</p>
+        <a class="btn" href="/kivilcim.vcf">📇 Kıvılcım'ı rehbere ekle</a>
+      </div>
     </form>
 
     <div class="muhtar" id="muhtar">
@@ -522,6 +529,7 @@ $("kayit").addEventListener("submit", async (e) => {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
     msg.className = "msg ok"; msg.textContent = data.message;
+    $("contactBox").hidden = !data.contact;
     e.target.reset();
   } catch (err) {
     msg.className = "msg err"; msg.textContent = err.message || "Bir sorun oluştu, lütfen tekrar deneyin.";

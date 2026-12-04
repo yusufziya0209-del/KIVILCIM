@@ -5,6 +5,7 @@ import {
   LOCATIONS, MOVED_LOCATIONS, LEVELS, RULES, smsStatus, getForecast, getHistory, getScenario, scanHistory, istanbulHour, normalizePhone, sendSms, json,
 } from "./kivilcim.js";
 import { alertMessage } from "./mesajlar.js";
+import { buildVcard } from "./vcard.js";
 
 const CONSENT_VERSION = "v1";
 const DEMO_MINUTES = 120; // demo modu 2 saat sonra kendiliğinden kapanır
@@ -90,6 +91,30 @@ async function setTeam(env, numbers) {
     .bind(JSON.stringify(numbers)).run();
 }
 
+// Gateway telefonunun numarası (rehber kartı için)
+async function getSenderPhone(env) {
+  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'senderPhone'").first();
+  return row ? JSON.parse(row.value) : null;
+}
+
+async function setSenderPhone(env, phone) {
+  if (!phone) return env.DB.prepare("DELETE FROM settings WHERE key = 'senderPhone'").run();
+  await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value, expires_at) VALUES ('senderPhone', ?1, 4102444800000)")
+    .bind(JSON.stringify(phone)).run();
+}
+
+async function apiVcard(req, env) {
+  const phone = await getSenderPhone(env);
+  if (!phone) return new Response("Kişi kartı henüz hazır değil.", { status: 404 });
+  return new Response(buildVcard(phone), {
+    headers: {
+      "Content-Type": "text/vcard; charset=utf-8",
+      "Content-Disposition": 'inline; filename="Kivilcim.vcf"',
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
 async function clearDemo(env) {
   await env.DB.prepare("DELETE FROM settings WHERE key = 'demo'").run();
 }
@@ -159,7 +184,7 @@ async function apiSignup(req, env) {
   await env.DB.prepare(
     "INSERT OR REPLACE INTO subscribers (phone, village, consent_at, consent_version) VALUES (?1, ?2, ?3, ?4)"
   ).bind(phone, village.id, new Date().toISOString(), CONSENT_VERSION).run();
-  return json({ ok: true, message: `Kaydınız alındı. ${village.name} için riskli günlerde SMS ile haber vereceğiz.` });
+  return json({ ok: true, contact: Boolean(await getSenderPhone(env)), message: `Kaydınız alındı. ${village.name} için riskli günlerde SMS ile haber vereceğiz.` });
 }
 
 async function apiUnsubscribe(req, env) {
@@ -247,6 +272,7 @@ async function apiAdmin(req, env) {
           sender: smsStatus(env).sender,
           rules: RULES,
           team: await getTeam(env),
+          senderPhone: await getSenderPhone(env),
           locations: LOCATIONS.map((l) => ({ id: l.id, name: l.name, district: l.district })),
         });
       }
@@ -261,6 +287,14 @@ async function apiAdmin(req, env) {
         if (!text) throw new Error(`${loc.name} için risk Yeşil; Yeşil günde SMS gönderilmez. Sarı/Kırmızı bir senaryo seçin.`);
         const r = await sendSms(env, [phone], text);
         return json({ ok: true, village: loc.name, level: loc.peak, ...r });
+      }
+      // Rehber kartındaki numara (gateway telefonu). Boş bırakılırsa buton gizlenir.
+      case "senderSave": {
+        const raw = String(body.phone || "").trim();
+        const phone = raw ? normalizePhone(raw) : null;
+        if (raw && !phone) throw new Error("Geçerli bir cep telefonu numarası yazın (05xx xxx xx xx).");
+        await setSenderPhone(env, phone);
+        return json({ ok: true, senderPhone: phone });
       }
       // Ekip listesi: kaydet / gönder
       case "teamSave": {
@@ -371,6 +405,7 @@ const ROUTES = {
   "/api/unsubscribe": { POST: apiUnsubscribe },
   "/api/village-request": { POST: apiVillageRequest },
   "/api/admin": { POST: apiAdmin },
+  "/kivilcim.vcf": { GET: apiVcard },
 };
 
 export default {
