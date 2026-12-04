@@ -32,7 +32,8 @@ header .wrap{display:flex;align-items:center;gap:14px;justify-content:space-betw
 .login-card input{margin-top:20px}
 .login-card .btn{width:100%;margin-top:12px}
 
-input[type=password],input[type=text],input[type=tel],input[type=number],input[type=date],select{width:100%;padding:12px 14px;border-radius:12px;border:1px solid #C9BFAE;background:var(--white)}
+textarea{font:inherit;resize:vertical}
+input[type=password],input[type=text],input[type=tel],input[type=number],input[type=date],select,textarea{width:100%;padding:12px 14px;border-radius:12px;border:1px solid #C9BFAE;background:var(--white)}
 label{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:700;padding:12px 20px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;text-decoration:none}
 .btn.dark{background:var(--ink);color:var(--paper)}
@@ -231,6 +232,17 @@ th{background:var(--card);font-size:13px;text-transform:uppercase;letter-spacing
         </div>
 
         <div class="box">
+          <h3>👥 Sadece ekibe gönder</h3>
+          <p class="muted">Seçili köyün mesajı sadece aşağıdaki numaralara gider. Prova ve test için. Her satıra bir numara.</p>
+          <div class="row" style="margin-top:10px">
+            <div class="grow"><label for="teamNums">Ekip numaraları</label><textarea id="teamNums" rows="3" placeholder="0532 123 45 67&#10;0555 765 43 21"></textarea></div>
+            <button class="btn small" type="button" id="teamSaveBtn">Listeyi kaydet</button>
+          </div>
+          <button class="btn dark" type="button" id="teamBtn" style="margin-top:10px">Seçili köyün mesajını ekibe gönder</button>
+          <p class="result" id="teamRes"></p>
+        </div>
+
+        <div class="box">
           <h3>🚨 Herkese gönder</h3>
           <p class="muted">Riskli köylerdeki bütün abonelere SMS gider. Bu geri alınamaz.</p>
           <button class="btn danger" type="button" id="sendBtn" style="margin-top:10px" disabled>Herkese gönder</button>
@@ -332,6 +344,7 @@ async function refresh() {
   STATUS = await api("status");
   NAMES = Object.fromEntries((STATUS.locations || []).map((l) => [l.id, l.name]));
   renderStatus();
+  renderTeam();
   renderSubs();
   renderRules();
   loadSiteRisk();
@@ -476,6 +489,34 @@ $("sendBtn").onclick = async () => {
         : r.count ? `<span class="ok">✓ ${r.count} kişiye gönderildi</span>` : `<span class="muted">Abone yok</span>`;
       return `<p>${esc(r.village)}: ${st}</p>`;
     }).join("") || "Gönderilecek kimse yoktu.";
+  } catch (e) { out.innerHTML = `<span class="lv-red">${esc(e.message)}</span>`; }
+};
+
+// ---------- Sadece ekibe gönder ----------
+const showPhone = (n) => "0" + String(n).slice(2).replace(/(\d{3})(\d{3})(\d{2})(\d{2})/, "$1 $2 $3 $4");
+function renderTeam() {
+  const t = STATUS.team || [];
+  if (document.activeElement !== $("teamNums")) $("teamNums").value = t.map(showPhone).join("\n");
+  $("teamBtn").textContent = t.length ? `Seçili köyün mesajını ekibe gönder (${t.length} kişi)` : "Seçili köyün mesajını ekibe gönder";
+}
+$("teamSaveBtn").onclick = async () => {
+  const out = $("teamRes");
+  try {
+    const r = await api("teamSave", { numbers: $("teamNums").value });
+    STATUS.team = r.team; renderTeam();
+    out.innerHTML = `<span class="ok">✓ ${r.team.length} numara kaydedildi.</span>`;
+  } catch (e) { out.innerHTML = `<span class="lv-red">${esc(e.message)}</span>`; }
+};
+$("teamBtn").onclick = async () => {
+  const out = $("teamRes");
+  if (!CHOICE) { out.innerHTML = `<span class="lv-red">Önce bir senaryo seçin.</span>`; return; }
+  if (!(STATUS.team || []).length) { out.innerHTML = `<span class="lv-red">Önce ekip numaralarını yazıp "Listeyi kaydet"e basın.</span>`; return; }
+  out.textContent = "Gönderiliyor…";
+  try {
+    const r = await api("sendTeam", { ...CHOICE, village: SELECTED });
+    out.innerHTML = r.dryRun
+      ? `<span class="lv-yellow">Deneme modu: SMS bilgileri tanımlı olmadığı için gerçekten gönderilmedi.</span>`
+      : `<span class="ok">✓ ${esc(r.village)} mesajı ekipten ${r.count} kişiye gönderildi.</span>`;
   } catch (e) { out.innerHTML = `<span class="lv-red">${esc(e.message)}</span>`; }
 };
 

@@ -79,6 +79,17 @@ async function setDemo(env, demo) {
     .bind(JSON.stringify(demo), Date.parse(demo.until)).run();
 }
 
+// Ekip numaraları ("Sadece ekibe gönder" için), settings tablosunda 'team' anahtarıyla
+async function getTeam(env) {
+  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'team'").first();
+  return row ? JSON.parse(row.value) : [];
+}
+
+async function setTeam(env, numbers) {
+  await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value, expires_at) VALUES ('team', ?1, 4102444800000)")
+    .bind(JSON.stringify(numbers)).run();
+}
+
 async function clearDemo(env) {
   await env.DB.prepare("DELETE FROM settings WHERE key = 'demo'").run();
 }
@@ -235,6 +246,7 @@ async function apiAdmin(req, env) {
           smsProvider: smsStatus(env).provider,
           sender: smsStatus(env).sender,
           rules: RULES,
+          team: await getTeam(env),
           locations: LOCATIONS.map((l) => ({ id: l.id, name: l.name, district: l.district })),
         });
       }
@@ -248,6 +260,27 @@ async function apiAdmin(req, env) {
         const text = alertMessage(loc);
         if (!text) throw new Error(`${loc.name} için risk Yeşil; Yeşil günde SMS gönderilmez. Sarı/Kırmızı bir senaryo seçin.`);
         const r = await sendSms(env, [phone], text);
+        return json({ ok: true, village: loc.name, level: loc.peak, ...r });
+      }
+      // Ekip listesi: kaydet / gönder
+      case "teamSave": {
+        const raw = String(body.numbers || "").split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+        const bad = raw.filter((x) => !normalizePhone(x));
+        if (bad.length) throw new Error(`Geçersiz numara: ${bad.join(", ")} (05xx xxx xx xx biçiminde yazın)`);
+        const numbers = [...new Set(raw.map(normalizePhone))];
+        if (numbers.length > 30) throw new Error("Ekip listesi en fazla 30 numara olabilir.");
+        await setTeam(env, numbers);
+        return json({ ok: true, team: numbers });
+      }
+      case "sendTeam": {
+        const team = await getTeam(env);
+        if (!team.length) throw new Error("Ekip listesi boş. Önce numaraları yazıp kaydedin.");
+        const data = await getData(body);
+        const rank = (l) => LEVELS[l.peak].rank;
+        const loc = data.locations.find((l) => l.id === body.village) || [...data.locations].sort((a, b) => rank(b) - rank(a))[0];
+        const text = alertMessage(loc);
+        if (!text) throw new Error(`${loc.name} için risk Yeşil; Yeşil günde SMS gönderilmez. Sarı/Kırmızı bir senaryo seçin.`);
+        const r = await sendSms(env, team, text);
         return json({ ok: true, village: loc.name, level: loc.peak, ...r });
       }
       case "preview":
