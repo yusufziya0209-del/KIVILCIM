@@ -158,10 +158,11 @@ th{background:var(--card);font-size:13px;text-transform:uppercase;letter-spacing
   <section class="panel" id="p-list">
     <form class="step" id="addForm"><h2 style="font-size:20px">İşçi ekle</h2>
       <div class="grid3"><div><label for="aPhone">Telefon</label><input type="tel" id="aPhone" placeholder="05xx xxx xx xx"></div><div><label for="aVillage">Bölge</label><select id="aVillage"></select></div><div><label for="aTeam">Ekip adı</label><input type="text" id="aTeam" maxlength="40" placeholder="Ekip 1"></div></div>
-      <label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-weight:400"><input type="checkbox" id="aOk" style="margin-top:4px"> Bu kişi, işçi destek mesajları için ayrıca açık onay verdi.</label>
+      <label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-weight:400"><input type="checkbox" id="aOk" style="margin-top:4px"> <span>Bu kişi <a href="/ekip-kvkk" target="_blank">aydınlatma metnini</a> okudu ve metnin sonundaki onayı verdi.</span></label>
       <button class="btn dark" type="submit" style="margin-top:14px">Ekle</button><p class="result" id="addRes" role="status"></p></form>
     <div id="table"></div>
-    <p class="muted" style="margin-top:10px">Buraya sağlık, duygu veya test sonucu yazmayın. Yalnızca telefon, bölge, ekip adı ve onay zamanı tutulur.</p>
+    <p class="muted" style="margin-top:10px">Buraya sağlık, duygu veya test sonucu yazmayın. Yalnızca telefon, bölge, ekip adı, onay zamanı ve gönderim zamanları tutulur.</p>
+    <div class="box toggle" style="margin-top:20px"><div><h3>Expo bitince listeyi sil</h3><p class="muted">Aydınlatma metninde en geç 15 Ocak 2027 sözü veriliyor. Kendiliğinden silinmez.</p></div><button class="btn small danger" id="clearBtn" type="button">Tüm listeyi sil</button></div>
   </section>
 </div></div>
 <script>
@@ -227,6 +228,7 @@ $("sendBtn").onclick = async () => {
   const o = $("sendRes"); $("sendBtn").disabled = true; o.textContent = "Gönderiliyor…";
   try { const d = await api("send", CHOICE); o.innerHTML = d.results.map((r) => `<p>${esc(r.village)}: ${r.error ? `<span class="lv-red">${esc(r.error)}</span>` : r.dryRun ? DRY : `<span class="ok">✓ ${r.count} kişi</span>`}</p>`).join("") || "Gönderilecek kimse yoktu."; await refresh(); await preview(); } catch (e) { bad(o, e); }
 };
+$("clearBtn").onclick = async () => { if (!confirm("Bütün işçi kayıtları ve gönderim geçmişi kalıcı olarak silinsin mi?")) return; try { await api("clear"); await refresh(); if (CHOICE) preview(); } catch (e) { alert(e.message); } };
 $("addForm").onsubmit = async (e) => { e.preventDefault(); const o = $("addRes"); try { await api("add", { phone: $("aPhone").value, village: $("aVillage").value, team: $("aTeam").value, consent: $("aOk").checked }); $("aPhone").value = ""; $("aOk").checked = false; o.innerHTML = `<span class="ok">✓ Eklendi.</span>`; await refresh(); if (CHOICE) preview(); } catch (x) { bad(o, x); } };
 </script>
 </body>

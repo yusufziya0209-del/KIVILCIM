@@ -101,6 +101,10 @@ export async function apiEkipAdmin(req, env, getData) {
         ]);
         return json({ ok: true });
       }
+      case "clear": {
+        await env.DB.batch([env.DB.prepare("DELETE FROM ekip_members"), env.DB.prepare("DELETE FROM ekip_log")]);
+        return json({ ok: true });
+      }
       case "preview": {
         const data = await getData(body);
         return json({ source: data.source, results: plan(data, await loadMembers(env)).map(({ numbers, ...r }) => r) });
