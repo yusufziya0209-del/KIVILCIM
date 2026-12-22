@@ -1,5 +1,5 @@
-// Gizli kapı: logodaki kıvılcıma 5 kez hızlıca dokununca ekip paneline gider.
-// Panel yine şifreli; burası sadece kısa yol. Tek dokunuş normal logo bağlantısı gibi çalışır.
+// Gizli kapı: logodaki kıvılcıma 5 kez hızlıca dokununca panel seçim ekranına (/panel) gider.
+// Oradaki iki panel de ayrı şifreli; burası sadece kısa yol. Tek dokunuş normal logo bağlantısı gibi çalışır.
 (function () {
   const logo = document.querySelector("a.logo");
   if (!logo) return;
@@ -19,7 +19,7 @@
     }
     if (count >= NEED) {
       if (spark) { spark.style.transform = "scale(2.6) rotate(90deg)"; spark.style.filter = "drop-shadow(0 0 22px #FFD86B) brightness(1.4)"; }
-      setTimeout(() => (location.href = "/admin"), 280);
+      setTimeout(() => (location.href = "/panel"), 280);
       return;
     }
     timer = setTimeout(() => {
