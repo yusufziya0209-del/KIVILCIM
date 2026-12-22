@@ -1,0 +1,27 @@
+/* İlk Alarmdan Önce – işçi ve ekip şefi sayfaları. Kıvılcım sayfalarından bağlantı verilmez. */
+*{box-sizing:border-box}
+body{margin:0;background:#FBF7F0;color:#1F2A24;font:18px/1.55 'Nunito Sans',Arial,sans-serif}
+h1,h2{font-family:'Rubik',Arial,sans-serif;line-height:1.15;margin:0}
+p,ol,ul{margin:0}
+html[data-l=tr] [lang=en],html[data-l=en] [lang=tr]{display:none!important}
+header{background:#1F2A24;color:#FBF7F0;padding:22px 20px 28px}
+.in{max-width:680px;margin:0 auto}
+.lang{display:flex;gap:8px;justify-content:flex-end;margin-bottom:18px}
+.lang button{font:inherit;font-size:16px;font-weight:700;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid #5A675F;background:none;color:#FBF7F0;cursor:pointer}
+.lang button[aria-pressed=true]{background:#FBF7F0;color:#1F2A24}
+h1{font-size:34px}
+header p{margin-top:10px;color:#DCE3DE}
+main{padding:22px 20px 40px}
+section{background:#FFFDF8;border:1px solid #E6DDCC;border-radius:20px;padding:22px 20px;margin-bottom:16px}
+h2{font-size:24px;margin-bottom:10px}
+section>p+p,section>div>p+p,section ol+p,section table+p{margin-top:12px}
+ol,ul{padding-left:24px}
+li{margin:8px 0}
+table{width:100%;border-collapse:collapse;margin-top:12px}
+th{text-align:left;font-size:16px;padding:0 10px 6px 0}
+td{border-top:1px solid #E6DDCC;padding:10px 10px 10px 0;vertical-align:top;width:50%}
+.no{color:#6B5F52}
+.help{background:#1F2A24;color:#FBF7F0;border:0}
+.help a{color:#FFD86B;font-weight:700}
+footer{font-size:15px;color:#4A5568;padding:0 20px 36px}
+footer a{color:inherit}

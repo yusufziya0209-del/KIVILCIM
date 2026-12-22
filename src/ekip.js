@@ -5,6 +5,7 @@ import { LOCATIONS, LEVELS, smsStatus, normalizePhone, sendSms, json } from "./k
 import { WHEN_TR, toAscii, SMS_LIMIT, TURKISH_SMS } from "./mesajlar.js";
 
 export const WEEKLY_LIMIT = 2; // bir kişiye 7 günde en fazla 2 mesaj (kaygıyı artırmamak için)
+const EKIP_LINK = "kivilcimuyari.org/ekip"; // işçinin beceri sayfası
 const MAX_MEMBERS = 30;
 const WEEK = 7 * 86400000;
 
@@ -14,7 +15,7 @@ export function ekipMessage(loc) {
   const action = loc.peak === "red"
     ? "Ekip arkadaşınla konuş, molanı planla, güvenli yerini hatırla."
     : "Molanı planla, ekip arkadaşına nasıl olduğunu sor.";
-  const text = `KIVILCIM EKIP: ${loc.yerde || loc.name} ${when} yangın riski ${loc.peak === "red" ? "KIRMIZI" : "SARI"}. ${action}`;
+  const text = `KIVILCIM EKIP: ${loc.yerde || loc.name} ${when} yangın riski ${loc.peak === "red" ? "KIRMIZI" : "SARI"}. ${action} ${EKIP_LINK}`;
   return TURKISH_SMS ? text : toAscii(text);
 }
 
@@ -25,7 +26,7 @@ export function ekipMessageEn(loc) {
   const action = loc.peak === "red"
     ? "Talk to your teammate, plan your break, remember your safe place."
     : "Plan your break, ask your teammate how they are.";
-  return `KIVILCIM TEAM: Fire risk in ${loc.name.replace(" merkez", "")} is ${loc.peak === "red" ? "RED" : "YELLOW"} ${when}. ${action}`;
+  return `KIVILCIM TEAM: Fire risk in ${loc.name.replace(" merkez", "")} is ${loc.peak === "red" ? "RED" : "YELLOW"} ${when}. ${action} ${EKIP_LINK}`;
 }
 
 // Jüri ekranı için örnek mesajlar (kişisel veri yok, SMS göndermez)
