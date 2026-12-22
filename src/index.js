@@ -6,7 +6,7 @@ import {
 } from "./kivilcim.js";
 import { alertMessage } from "./mesajlar.js";
 import { buildVcard } from "./vcard.js";
-import { apiEkipAdmin } from "./ekip.js";
+import { apiEkipAdmin, apiEkipOrnek } from "./ekip.js";
 
 const CONSENT_VERSION = "v1";
 const DEMO_MINUTES = 120; // demo modu 2 saat sonra kendiliğinden kapanır
@@ -407,6 +407,7 @@ const ROUTES = {
   "/api/village-request": { POST: apiVillageRequest },
   "/api/admin": { POST: apiAdmin },
   "/api/ekip-admin": { POST: (req, env) => apiEkipAdmin(req, env, getData) },
+  "/api/ekip-ornek": { GET: () => apiEkipOrnek() },
   "/kivilcim.vcf": { GET: apiVcard },
 };
 

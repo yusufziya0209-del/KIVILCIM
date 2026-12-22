@@ -18,6 +18,23 @@ export function ekipMessage(loc) {
   return TURKISH_SMS ? text : toAscii(text);
 }
 
+// Aynı mesajın İngilizcesi: SMS olarak GİTMEZ, yalnızca panelde ve jüri ekranında gösterilir.
+export function ekipMessageEn(loc) {
+  if (loc.peak !== "red" && loc.peak !== "yellow") return null;
+  const when = { today: "today", tonight: "tonight", tomorrow: "tomorrow" }[(loc.window && loc.window.when) || "today"];
+  const action = loc.peak === "red"
+    ? "Talk to your teammate, plan your break, remember your safe place."
+    : "Plan your break, ask your teammate how they are.";
+  return `KIVILCIM TEAM: Fire risk in ${loc.name.replace(" merkez", "")} is ${loc.peak === "red" ? "RED" : "YELLOW"} ${when}. ${action}`;
+}
+
+// Jüri ekranı için örnek mesajlar (kişisel veri yok, SMS göndermez)
+export function apiEkipOrnek() {
+  const base = LOCATIONS.find((l) => l.id === "seydikemer");
+  const make = (peak) => { const loc = { ...base, peak }; return { tr: ekipMessage(loc), en: ekipMessageEn(loc) }; };
+  return json({ red: make("red"), yellow: make("yellow") });
+}
+
 const ensureTables = (env) => env.DB.batch([
   env.DB.prepare("CREATE TABLE IF NOT EXISTS ekip_members (phone TEXT PRIMARY KEY, village TEXT NOT NULL, team TEXT NOT NULL, consent_at TEXT NOT NULL)"),
   env.DB.prepare("CREATE TABLE IF NOT EXISTS ekip_log (phone TEXT NOT NULL, sent_at INTEGER NOT NULL)"),
@@ -39,7 +56,7 @@ function plan(data, members) {
     const all = members.filter((m) => m.village === loc.id);
     const ok = all.filter((m) => m.week < WEEKLY_LIMIT);
     const text = ekipMessage(loc);
-    return { id: loc.id, village: loc.name, level: loc.peak, text, length: text ? text.length : 0, recipients: ok.length, limited: all.length - ok.length, numbers: ok.map((m) => m.phone) };
+    return { id: loc.id, village: loc.name, level: loc.peak, text, textEn: ekipMessageEn(loc), length: text ? text.length : 0, recipients: ok.length, limited: all.length - ok.length, numbers: ok.map((m) => m.phone) };
   });
 }
 

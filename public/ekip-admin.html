@@ -132,7 +132,7 @@ th{background:var(--card);font-size:13px;text-transform:uppercase;letter-spacing
 </style>
 </head>
 <body>
-<header><div class="wrap"><a class="logo" href="/panel"><svg width="30" height="30" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="17" fill="#D95A1E" opacity=".25"/><circle cx="18" cy="18" r="10" fill="#F08A4B"/><circle cx="18" cy="18" r="4" fill="#E8C547"/></svg>Kıvılcım<small>İlk Alarmdan Önce</small></a><div class="hlinks"><a href="/panel">Panel seçimi</a><button id="logout" hidden>Çıkış</button></div></div></header>
+<header><div class="wrap"><a class="logo" href="/panel"><svg width="30" height="30" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="17" fill="#D95A1E" opacity=".25"/><circle cx="18" cy="18" r="10" fill="#F08A4B"/><circle cx="18" cy="18" r="4" fill="#E8C547"/></svg>Kıvılcım<small>İlk Alarmdan Önce</small></a><div class="hlinks"><a href="/ekip-juri" target="_blank">Jüri ekranı ↗</a><a href="/panel">Panel seçimi</a><button id="logout" hidden>Çıkış</button></div></div></header>
 <div id="login"><form class="login-card" id="loginForm">
   <h1>İşçi paneli</h1><p>Sadece İlk Alarmdan Önce ekibi içindir. Şifresi Kıvılcım panelinden ayrıdır.</p>
   <input type="password" id="pw" placeholder="Şifre" autocomplete="current-password" aria-label="Şifre">
@@ -150,7 +150,7 @@ th{background:var(--card);font-size:13px;text-transform:uppercase;letter-spacing
       <div class="presets" id="presets"></div></div>
     <div class="step"><div class="step-h"><span class="num">2</span><div><h2>Önizle</h2><p>Henüz SMS gitmez.</p></div></div>
       <div class="prev"><div><p class="summary" id="sum">Önce bir risk durumu seçin.</p><p class="muted" id="src" style="margin-top:4px"></p><div class="chips" id="chips"></div></div>
-      <div class="phone" aria-label="SMS önizleme"><p class="top">07:00</p><div class="screen"><p class="sender">Kıvılcım</p><div class="bubble empty" id="bubble">Mesaj burada görünecek</div><p class="meta" id="meta"></p></div></div></div></div>
+      <div class="phone" aria-label="SMS önizleme"><p class="top">07:00</p><div class="screen"><p class="sender">Kıvılcım</p><div class="bubble empty" id="bubble">Mesaj burada görünecek</div><p class="meta" id="meta"></p><div id="enBox" hidden style="margin-top:14px;border-top:1px dashed #C9BFAE;padding-top:10px"><p class="muted" style="font-size:12px;font-weight:700">İngilizcesi (SMS olarak gitmez)</p><p id="en" lang="en" style="font-size:13px"></p></div></div></div></div></div>
     <div class="step"><div class="step-h"><span class="num">3</span><div><h2>Gönder</h2><p>Önce kendi telefonunda dene.</p></div></div>
       <div class="box"><h3>Sadece bana gönder</h3><div class="row"><div class="grow"><label for="testPhone">Telefon numaran</label><input type="tel" id="testPhone" placeholder="05xx xxx xx xx" autocomplete="tel"></div><button class="btn dark" id="testBtn" type="button" disabled>Bana gönder</button></div><p class="result" id="testRes" role="status"></p></div>
       <div class="box"><h3>Listedeki işçilere gönder</h3><p class="muted">Riskli bölgelerdeki kayıtlı işçilere gider. Geri alınamaz. Haftalık sınırı dolanlar atlanır.</p><button class="btn danger" id="sendBtn" type="button" style="margin-top:10px" disabled>Gönder</button><div class="result" id="sendRes" role="status"></div></div></div>
@@ -218,6 +218,7 @@ function draw() {
   const r = PV.results.find((x) => x.id === SEL);
   $("bubble").className = r && r.text ? "bubble" : "bubble empty";
   $("bubble").textContent = r ? r.text || `${r.village}: risk Yeşil, mesaj gitmez.` : "Mesaj burada görünecek";
+  $("enBox").hidden = !(r && r.textEn); $("en").textContent = (r && r.textEn) || "";
   $("meta").textContent = r && r.text ? `${r.length}/${ST.smsLimit} karakter` : "";
 }
 $("testBtn").onclick = async () => { const o = $("testRes"); o.textContent = "Gönderiliyor…"; try { const r = await api("sendTest", { ...CHOICE, village: SEL, testPhone: $("testPhone").value }); o.innerHTML = r.dryRun ? DRY : `<span class="ok">✓ Telefonuna gönderildi.</span>`; } catch (e) { bad(o, e); } };
